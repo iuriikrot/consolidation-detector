@@ -237,8 +237,8 @@ def draw_result(result):
 
 def main():
     reset_derived_session(st.session_state, PACKAGE_SOURCE_REVISION)
-    st.set_page_config(page_title="Consolidation Detector · v12", page_icon="▤", layout="wide")
-    st.title("Consolidation Detector · v12")
+    st.set_page_config(page_title="Consolidation Detector", page_icon="▤", layout="wide")
+    st.title("Consolidation Detector")
     st.caption("Исследовательский определитель консолидаций по закрытым OHLC-свечам")
     st.markdown("Исходная модель: [tg12/cdf](https://github.com/tg12/cdf), MIT. "
                 "Здесь используется её закреплённая реализация и фиксированные правила причинного подтверждения.")
