@@ -118,14 +118,14 @@ h1{font-size:35px;line-height:1.2;letter-spacing:-1px;margin:0 0 24px}h2{font-si
     content = ('<!doctype html><html lang="ru"><head><meta charset="utf-8"/>'
                '<meta name="viewport" content="width=device-width, initial-scale=1"/>'
                '<meta name="color-scheme" content="light"/>'
-               '<title>Consolidation Detector v12 · руководство</title><style>' + style + '</style></head><body>'
-               '<header><div class="brand">Consolidation Detector <span class="tag">v12</span></div>'
-               '<p>Последовательное определение текущей консолидации по закрытым свечам OHLC.</p>'
+               '<title>Consolidation Detector 12.1 · руководство</title><style>' + style + '</style></head><body>'
+               '<header><div class="brand">Consolidation Detector <span class="tag">12.1</span></div>'
+               '<p>Один полный OHLC-блок: история формирования, время обнаружения и разметка для обучения.</p>'
                '<a href="https://github.com/iuriikrot/consolidation-detector">Код и примеры на GitHub</a>'
                ' · <a href="https://github.com/tg12/cdf">Исходный CDF: tg12/cdf</a></header>'
                '<div class="layout"><nav aria-label="Оглавление"><strong>Содержание</strong>' + navigation + '</nav><main>'
                + '\n'.join(out) + '</main></div><footer>Автономный файл: все иллюстрации встроены. '
-               'Руководство описывает фиксированный профиль v12. Синтетические схемы и реальные примеры подписаны отдельно.'
+               'Приложение 12.1: строгий полный OHLC-блок поверх сохранённого base v12. Синтетические схемы и реальные примеры подписаны отдельно.'
                '</footer></body></html>')
     (HERE / "guide.html").write_text(content)
     print("Built docs/guide.html (" + str(len(content.encode())) + " bytes)")

@@ -34,7 +34,7 @@ def test_bundled_examples_replay_and_scope_reset():
     assert len(app.get('vega_lite_chart')) == 1
 
 
-def test_candidate_appears_on_publication_before_any_confirmed_colouring():
+def test_full_block_has_historical_start_and_separate_detection_clock():
     app = AppTest.from_file(str(ROOT / 'streamlit_app.py'), default_timeout=60).run()
     assert not app.exception
     preserved = deepcopy(app.session_state['result'].cases)
@@ -45,35 +45,41 @@ def test_candidate_appears_on_publication_before_any_confirmed_colouring():
         chart = app.get('vega_lite_chart')[0].proto
         return json.loads(chart.spec), convert_arrow_bytes_to_pandas_df(chart.data.data)
 
-    def candidate_levels(spec):
+    def frames(spec):
         return [row for layer in spec['vconcat'][0]['layer']
-                for row in layer.get('data', {}).get('values', []) if 'candidate_left' in row]
+                for row in layer.get('data', {}).get('values', []) if 'block_left' in row]
 
-    before, _ = replay(40)
-    assert candidate_levels(before) == []
-    published, published_rows = replay(41)
-    levels = candidate_levels(published)
-    assert len(levels) == 2
-    assert all(row['candidate_left'] == row['candidate_right'] == 41 for row in levels)
-    assert all(row['candidate_known_at'] == '2025-10-02T17:30:00+00:00' for row in levels)
-    assert all(row['first_confirmation_at'] is None for row in levels)
-    assert {row['candidate_price'] for row in levels} == {254.15, 258.18}
-    assert all(row['anchor_lookback'] == 32 for row in levels)
-    assert all(row['seed_end_available_at'] == '2025-10-02T17:15:00+00:00' for row in levels)
-    assert any('Серые горизонтальные пунктирные линии' in caption.value for caption in app.caption)
-    assert published_rows.maturity_stage.isna().all()
-    assert any('Первое подтверждение: пока нет' in caption.value for caption in app.caption)
+    before, before_rows = replay(41)
+    assert frames(before) == []
+    assert before_rows.maturity_stage.isna().all()
     confirmed, confirmed_rows = replay(42)
+    box = frames(confirmed)[0]
+    assert (box['block_left'], box['block_right']) == (32.5, 42.5)
+    assert box['detected_at'] == '2025-10-02T17:45:00+00:00'
+    assert box['end_known_at'] is None
+    assert box['status'] == 'active'
+    assert (box['block_low'], box['block_high']) == (256.09, 258.18)
     assert pd.isna(confirmed_rows.iloc[41].maturity_stage)
     assert confirmed_rows.iloc[42].maturity_stage == 'red'
-    assert candidate_levels(confirmed)[0]['first_confirmation_at'] == '2025-10-02T17:45:00+00:00'
-    show = next(widget for widget in app.checkbox if widget.label == 'Кандидаты: публикация и исторические уровни')
-    show.uncheck().run()
+    bridged, _ = replay(48)
+    assert len(frames(bridged)) == 1
+    assert frames(bridged)[0]['bridge_closes'] == 2
+    assert frames(bridged)[0]['end_known_at'] is None
+    finished, finished_rows = replay(52)
+    assert len(frames(finished)) == 1
+    assert frames(finished)[0]['status'] == 'accepted'
+    assert frames(finished)[0]['block_right'] == 51.5
+    assert frames(finished)[0]['end_known_at'] == '2025-10-03T13:45:00+00:00'
+    assert any('Готовых блоков для обучения: 1.' in caption.value for caption in app.caption)
+    show = next(widget for widget in app.checkbox if widget.label == 'Исторические уровни исходных кандидатов')
+    assert not show.value
+    show.check().run()
     assert not app.exception
-    hidden = json.loads(app.get('vega_lite_chart')[0].proto.spec)
-    assert candidate_levels(hidden) == []
-    hidden_rows = convert_arrow_bytes_to_pandas_df(app.get('vega_lite_chart')[0].proto.data.data)
-    pd.testing.assert_frame_equal(hidden_rows, confirmed_rows, check_exact=True)
+    diagnostic = json.loads(app.get('vega_lite_chart')[0].proto.spec)
+    assert any('candidate_left' in row for layer in diagnostic['vconcat'][0]['layer']
+               for row in layer.get('data', {}).get('values', []))
+    diagnostic_rows = convert_arrow_bytes_to_pandas_df(app.get('vega_lite_chart')[0].proto.data.data)
+    pd.testing.assert_frame_equal(diagnostic_rows, finished_rows, check_exact=True)
     assert app.session_state['result'].cases == preserved
 
 

@@ -1,36 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 385" role="img" aria-labelledby="title desc">
-<title id="title">Четыре времени: учебная синтетическая схема</title>
-<desc id="desc">Прошлое исходное окно заканчивается перед публикацией кандидата. С публикации начинаются два серых исторических уровня с квадратной меткой. Первое подтверждение наступает позже, зелёная рамка с ромбом известна с пятого подтверждённого закрытия. Ранние красные и жёлтые наблюдения сохраняют свои цвета.</desc>
-<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L8,3 Z" fill="#64748b"/></marker></defs>
-<rect width="1200" height="385" rx="16" fill="#f8fafc"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 430" role="img" aria-labelledby="title desc">
+<title id="title">Полный блок и часы обнаружения/завершения</title>
+<desc id="desc">Учебная схема: исторический start предшествует detected_at. В одной рамке formation, confirmed и bridge. Первый выход тени исключён, конец остаётся на предыдущей свече, end_known_at находится на закрытии выходящей свечи.</desc>
+<rect width="1200" height="430" rx="16" fill="#f8fafc"/>
 <g font-family="DejaVu Sans,Arial,sans-serif" fill="#0f172a">
-<text x="35" y="38" font-size="22" font-weight="bold">Когда это можно было узнать?</text>
-<text x="35" y="66" font-size="15" fill="#64748b">Синтетическая временная схема; указанные позиции иллюстрируют часы, а не рыночный результат.</text>
-<line x1="65" y1="190" x2="1140" y2="190" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
-<rect x="80" y="124" width="305" height="43" rx="6" fill="#dbeafe" stroke="#2563eb"/>
-<text x="232" y="151" text-anchor="middle" font-size="17">Исходное окно: только прошлое</text>
-<line x1="385" y1="111" x2="385" y2="235" stroke="#2563eb" stroke-dasharray="4 4"/>
-<text x="385" y="258" text-anchor="middle" font-size="16">Последняя свеча i−1</text>
-<line x1="488" y1="132" x2="488" y2="142" stroke="#64748b" stroke-width="1"/>
-<line x1="488" y1="150" x2="1088" y2="150" stroke="#64748b" stroke-width="1.2" stroke-dasharray="6 4"/>
-<line x1="488" y1="228" x2="1088" y2="228" stroke="#64748b" stroke-width="1.2" stroke-dasharray="6 4"/>
-<rect x="482" y="184" width="12" height="12" fill="#64748b"/>
-<text x="488" y="104" text-anchor="middle" font-size="16" font-weight="bold">Исторические уровни</text>
-<text x="488" y="125" text-anchor="middle" font-size="14">с публикации на close i</text>
-<rect x="625" y="171" width="73" height="38" rx="5" fill="#fee2e2" stroke="#dc2626"/>
-<rect x="703" y="171" width="73" height="38" rx="5" fill="#fee2e2" stroke="#dc2626"/>
-<rect x="781" y="171" width="73" height="38" rx="5" fill="#fef3c7" stroke="#d97706"/>
-<rect x="859" y="171" width="73" height="38" rx="5" fill="#fef3c7" stroke="#d97706"/>
-<rect x="937" y="171" width="73" height="38" rx="5" fill="#dcfce7" stroke="#16a34a"/>
-<rect x="1015" y="171" width="73" height="38" rx="5" fill="#dcfce7" stroke="#16a34a"/>
-<text x="662" y="196" text-anchor="middle" font-size="16">1</text><text x="740" y="196" text-anchor="middle" font-size="16">2</text><text x="818" y="196" text-anchor="middle" font-size="16">3</text><text x="896" y="196" text-anchor="middle" font-size="16">4</text><text x="974" y="196" text-anchor="middle" font-size="16">5</text><text x="1052" y="196" text-anchor="middle" font-size="16">6</text>
-<line x1="662" y1="209" x2="662" y2="270" stroke="#dc2626"/>
-<text x="662" y="292" text-anchor="middle" font-size="16" font-weight="bold">Первое подтверждение</text>
-<text x="662" y="313" text-anchor="middle" font-size="14">Здесь начинается возраст фазы</text>
-<line x1="974" y1="96" x2="974" y2="166" stroke="#16a34a" stroke-width="2"/>
-<path d="M974 157 L983 166 L974 175 L965 166 Z" fill="#16a34a"/>
-<text x="974" y="105" text-anchor="middle" font-size="16" font-weight="bold">Зелёная рамка доступна</text>
-<text x="974" y="127" text-anchor="middle" font-size="14">5-е подтверждённое закрытие</text>
-<path d="M625 238 L625 250 L1010 250 L1010 238" fill="none" stroke="#16a34a" stroke-width="2"/>
-<text x="35" y="357" font-size="15" fill="#475569">Серые уровни — прошлый low/high, рисуются с квадрата. Цвет — с подтверждения, зелёная рамка — с ромба.</text>
+<text x="30" y="38" font-size="23" font-weight="bold">Полная история блока и моменты, когда она стала известна</text>
+<text x="30" y="66" font-size="15" fill="#64748b">Учебная схема: одна рамка, одни фиксированные границы; синтетическая ситуация.</text>
+<rect x="160" y="135" width="390" height="120" fill="#e2e8f0"/>
+<rect x="550" y="135" width="180" height="120" fill="#dbeafe"/>
+<rect x="730" y="135" width="80" height="120" fill="#fef3c7"/>
+<rect x="810" y="135" width="130" height="120" fill="#dbeafe"/>
+<rect x="160" y="135" width="780" height="120" fill="none" stroke="#2563eb" stroke-width="2"/>
+<text x="85" y="142" text-anchor="middle" font-size="16">high</text><text x="85" y="262" text-anchor="middle" font-size="16">low</text>
+<text x="355" y="195" text-anchor="middle" font-size="18">formation</text><text x="640" y="195" text-anchor="middle" font-size="18">confirmed</text><text x="770" y="195" text-anchor="middle" font-size="15">bridge</text><text x="875" y="195" text-anchor="middle" font-size="16">confirmed</text>
+<line x1="1035" y1="106" x2="1035" y2="226" stroke="#9f1239" stroke-width="2"/><rect x="1028" y="180" width="14" height="25" fill="#9f1239"/>
+<text x="1035" y="93" text-anchor="middle" font-size="15" fill="#9f1239">Выход тени: свеча исключена</text>
+<line x1="95" y1="286" x2="1135" y2="286" stroke="#94a3b8"/>
+<line x1="160" y1="255" x2="160" y2="300" stroke="#64748b"/>
+<text x="160" y="323" text-anchor="middle" font-size="17" font-weight="bold">start</text>
+<line x1="550" y1="113" x2="550" y2="300" stroke="#0f766e" stroke-dasharray="4 4"/><path d="M550 107 L557 114 L550 121 L543 114 Z" fill="#0f766e"/>
+<text x="550" y="323" text-anchor="middle" font-size="17" font-weight="bold">detected_at</text><text x="550" y="345" text-anchor="middle" font-size="14">Рамка впервые доступна</text>
+<line x1="940" y1="255" x2="940" y2="300" stroke="#64748b"/><text x="940" y="323" text-anchor="middle" font-size="17" font-weight="bold">end</text>
+<line x1="1035" y1="226" x2="1035" y2="345" stroke="#9f1239" stroke-dasharray="4 4"/>
+<text x="1035" y="369" text-anchor="middle" font-size="17" font-weight="bold">end_known_at</text>
+<text x="30" y="408" font-size="15" fill="#475569">До detected_at блока нет. До end_known_at финальный accepted/rejected и положительная тренировочная цель неизвестны.</text>
 </g></svg>

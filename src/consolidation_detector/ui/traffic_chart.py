@@ -129,7 +129,8 @@ def _retain_inline(chart_node, spec_node):
                 _retain_inline(child, child_spec)
 
 
-def interactive_traffic_chart(view, traffic, *, show_candidates=False, calendar_axis=False, candidates=None):
+def interactive_traffic_chart(view, traffic, *, show_candidates=False, calendar_axis=False,
+                              candidates=None, phase_frames=True):
     """Decorate unchanged candles with maturity and already-published candidates."""
     maturity = _rows(view, traffic)
     original = interactive_chart if calendar_axis else interactive_trading_chart
@@ -175,8 +176,9 @@ def interactive_traffic_chart(view, traffic, *, show_candidates=False, calendar_
         half_step = pd.Timedelta(float(min(value for value in durations if value > 0) * .46), unit="s")
     box_rows = []
     clock_rows = []
+    phase_boxes = _green_boxes(view, traffic) if phase_frames else []
     positions_by_clock = {str(bar["available_at"]): position for position, bar in enumerate(view["bars"])}
-    for box in _green_boxes(view, traffic):
+    for box in phase_boxes:
         start, end = positions[box["start_idx"]], positions[box["end_idx"]]
         box_rows.append({
             "box_left": (clocks[start] - half_step).isoformat() if calendar_axis else start - .46,
@@ -211,7 +213,7 @@ def interactive_traffic_chart(view, traffic, *, show_candidates=False, calendar_
         # Keep the pre-existing price domain; clipping alone would still let
         # an old anchor widen Vega-Lite's shared quantitative scale.
         prices = [bar[key] for bar in view["bars"] for key in ("low", "high")]
-        prices.extend(box[key] for box in _green_boxes(view, traffic) for key in ("low", "high"))
+        prices.extend(box[key] for box in phase_boxes for key in ("low", "high"))
         lower, upper = min(prices), max(prices)
         padding = max((upper - lower) * .06, abs(upper) * .0001, .00001)
         candidate_y = {**deepcopy(wick_encoding["y"]),
@@ -312,7 +314,7 @@ def _svg(root):
     return ET.tostring(root, encoding="unicode")
 
 
-def render_traffic_chart(view, traffic, *, show_candidates=False, candidates=None):
+def render_traffic_chart(view, traffic, *, show_candidates=False, candidates=None, phase_frames=True):
     """Dense-axis SVG with causal candidates and per-close maturity colours."""
     maturity = _rows(view, traffic)
     precision = price_precision(view)
@@ -341,7 +343,8 @@ def render_traffic_chart(view, traffic, *, show_candidates=False, candidates=Non
     y = lambda price: 412 - (price - low) / (high - low) * 382
     candidate_frames = _candidate_frames(view, candidates)
     candidate_markers = _candidate_markers(view, candidates)
-    if _green_boxes(view, traffic) or candidate_frames or candidate_markers:
+    phase_boxes = _green_boxes(view, traffic) if phase_frames else []
+    if phase_boxes or candidate_frames or candidate_markers:
         _plot_clip(root)
     candidate_insert_at = next((index for index, child in enumerate(root)
                                 if child.attrib.get("class") == "candle"), len(root))
@@ -374,7 +377,7 @@ def render_traffic_chart(view, traffic, *, show_candidates=False, candidates=Non
                           "stroke": "white", "stroke-width": ".8"})
         root.insert(candidate_insert_at, group)
         candidate_insert_at += 1
-    for box in _green_boxes(view, traffic):
+    for box in phase_boxes:
         left, right = position_by_index[box["start_idx"]], position_by_index[box["end_idx"]]
         group = ET.SubElement(root, _tag("g"), {"class": "traffic-phase-frame",
                             "data-start-idx": str(box["start_idx"]), "data-end-idx": str(box["end_idx"]),
