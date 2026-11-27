@@ -68,6 +68,11 @@ PAGE_STYLE = """
     outline-offset: 2px;
 }
 @media (max-width: 640px) {
+    /* The guide needs a small end margin; Streamlit otherwise reserves 10rem. */
+    body:has(.st-key-page_sections [role="tablist"] [role="tab"][aria-selected="true"]:nth-child(2))
+        [data-testid="stMainBlockContainer"] {
+        padding-bottom: 2rem;
+    }
     .st-key-page_sections [role="tablist"] { gap: 0.5rem; }
     .st-key-page_sections [role="tab"] {
         padding: 0.75rem 0.4rem;
