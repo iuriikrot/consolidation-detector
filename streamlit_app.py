@@ -14,7 +14,7 @@ import streamlit as st
 from consolidation_detector import AnalysisResult, analyze, load_csv
 from consolidation_detector.api import _matrix_values, implementation_hash, json_safe
 from consolidation_detector.ui import (
-    build_traffic, compose_view, interactive_traffic_chart,
+    build_candidates, build_traffic, compose_view, interactive_traffic_chart,
     observation_summary, render_traffic_chart, render_traffic_timeline,
 )
 
@@ -112,27 +112,39 @@ def draw_result(result):
         cols = st.columns(2)
         yellow = int(cols[0].number_input("Жёлтый с подтверждения №", 2, 49, 3))
         green = int(cols[1].number_input("Зелёный с подтверждения №", 3, 50, 5))
-        candidates = st.checkbox("Показывать исходные CDF-якоря", False)
+        show_candidate_frames = st.checkbox("Кандидаты с момента публикации", True)
+        show_anchors = st.checkbox("Диагностика исходных CDF-якорей", False)
         st.caption("Возраст — число подтверждений подряд. Изменение цветов не меняет расчёт детектора.")
     if green <= yellow:
         st.info("Зелёная стадия должна начинаться позже жёлтой.")
         return
     view = compose_view(chosen, as_of, history_limit=None if history == "Все" else history)
     traffic = build_traffic(chosen, as_of, view, yellow_from=yellow, green_from=green)
+    candidate_view = build_candidates(chosen, as_of, view) if show_candidate_frames else None
     observation = observation_summary(view, traffic)
     current = view["current"]
     if view["coverage"][-1] == "warmup":
         st.info("Прогрев: для первых исходных оценок нужны 40 предыдущих свечей.")
     else:
         st.subheader(LABELS[current["state"]])
+    if current.get("candidate_known_at") is not None:
+        published = pd.Timestamp(current["candidate_known_at"]).strftime("%d.%m.%Y %H:%M:%S")
+        confirmation = current.get("first_confirmation_at")
+        confirmed_label = (pd.Timestamp(confirmation).strftime("%d.%m.%Y %H:%M:%S") + " UTC"
+                           if confirmation is not None else "пока нет")
+        st.caption(f"Кандидат опубликован: {published} UTC · Первое подтверждение: {confirmed_label}")
     cols = st.columns(3)
     cols[0].metric("Подтверждений подряд", observation["phase_age"] or "—")
     cols[1].metric("Текущее окно", current.get("current_lookback") or "—")
     cols[2].metric("Подтверждено на графике", sum(s["state"] == "consolidating" for s in view["states"]))
-    st.altair_chart(interactive_traffic_chart(view, traffic, show_candidates=candidates,
+    st.altair_chart(interactive_traffic_chart(view, traffic, show_candidates=show_anchors,
+                                             candidates=candidate_view,
                                              calendar_axis=calendar_axis), width="stretch")
+    if show_candidate_frames:
+        st.caption("Серая пунктирная рамка начинается на закрытии, когда опубликован исходный CDF-кандидат; "
+                   "квадрат отмечает этот момент. Показаны также кандидаты без подтверждения.")
     st.caption("Красный → жёлтый → зелёный показывают длительность подтверждения. Ранние цвета сохраняются. "
-               "Рамка впервые доступна на закрытии с ромбом; пунктир означает, что окончание ещё неизвестно.")
+               "Зелёная рамка впервые доступна на закрытии с ромбом; её пунктир означает, что окончание ещё неизвестно.")
     st.caption("Колесо — масштаб, перетаскивание — сдвиг, двойной щелчок — сброс. "
                + ("Ось сохраняет реальное течение времени." if calendar_axis else
                   "Периоды без свечей сжаты; в подсказках указано настоящее время UTC."))
@@ -157,8 +169,21 @@ def draw_result(result):
                             "consolidation-phases.csv", "text/csv")
     cols[1].download_button("Фазы JSON", json.dumps(exported, ensure_ascii=False, indent=2),
                             "consolidation-phases.json", "application/json")
-    cols[2].download_button("График SVG", render_traffic_chart(view, traffic, show_candidates=candidates),
+    cols[2].download_button("График SVG", render_traffic_chart(view, traffic, show_candidates=show_anchors,
+                                                            candidates=candidate_view),
                             "consolidation-v12.svg", "image/svg+xml")
+    with st.expander("Исходные кандидаты · все известные к выбранному моменту"):
+        candidate_export = build_candidates(chosen, as_of, known)
+        fields = ["contract", "candidate_known_at", "first_confirmation_at", "true_end_available_at",
+                  "low", "high", "completed", "censored"]
+        if candidate_export["boxes"]:
+            st.dataframe(pd.DataFrame(candidate_export["boxes"])[fields], hide_index=True, width="stretch")
+        else:
+            st.info("К этому моменту исходных кандидатов нет.")
+        st.caption("Границы — неизменяемый исходный якорь. Период наблюдения начинается с публикации кандидата. "
+                   "Конец доступной истории сам по себе не означает завершение кандидата.")
+        st.download_button("Кандидаты CSV", "\ufeff" + pd.DataFrame(candidate_export["boxes"]).to_csv(index=False),
+                           "consolidation-candidates.csv", "text/csv")
     with st.expander("Состояния · SVG"):
         st.image(render_traffic_timeline(view, traffic), width="stretch")
 

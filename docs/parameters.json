@@ -181,6 +181,20 @@
   "display": {
     "yellow_from": 3,
     "green_from": 5,
+    "show_candidate_frames": true,
+    "candidate_frame": {
+      "style": "neutral gray dashed outline, no fill",
+      "starts_at": "actual candidate publication close, never the historical seed",
+      "ends_at": "last observed alive-anchor close; no future extension",
+      "price_bounds": "immutable original raw anchor low/high",
+      "singleton": "vertical boundary at publication with square marker",
+      "includes_unconfirmed_candidates": true,
+      "publication_marker": "square at actual publication close",
+      "history_crop": "preserve original publication clock; never synthesize marker at cropped left edge",
+      "gaps": "split censored fragments; only observed contiguous stop completes observation"
+    },
+    "confirmation_coloring_starts_at": "first actual confirmed close; red is already-confirmed age 1",
+    "green_frame_known_at": "actual green_from-th consecutive confirmation; diamond marker",
     "changes_calculation": false
   },
   "component_constants": {

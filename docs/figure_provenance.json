@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "real_examples": {
     "input": "examples/AAPL_15min.csv",
     "input_sha256": "38aa25949fb5c5dc8c598983a18158b9b1b353077b7a9e37a1a54c9f0d0ca20c",
@@ -12,7 +12,49 @@
     "component_decision_idx": 41,
     "component_lookback": 12,
     "original_score": 0.5760308966024485,
-    "no_new_scoring_calls": true
+    "no_new_scoring_calls": true,
+    "snapshots": [
+      {
+        "name": "candidate_publication",
+        "cutoff": "2025-10-02T17:30:00+00:00",
+        "asset": "assets/AAPL_candidate_publication.svg",
+        "closed_bars": 42,
+        "neutral_candidate_frames": 1,
+        "candidate_publication_markers": 1,
+        "confirmed_candidate_frames": 0,
+        "confirmed_closes": 0,
+        "green_frames": 0
+      },
+      {
+        "name": "first_confirmation",
+        "cutoff": "2025-10-02T17:45:00+00:00",
+        "asset": "assets/AAPL_first_confirmation.svg",
+        "closed_bars": 43,
+        "neutral_candidate_frames": 1,
+        "candidate_publication_markers": 1,
+        "confirmed_candidate_frames": 1,
+        "confirmed_closes": 1,
+        "green_frames": 0
+      },
+      {
+        "name": "green_frame",
+        "cutoff": "2025-10-02T18:45:00+00:00",
+        "asset": "assets/AAPL_green_confirmation.svg",
+        "closed_bars": 47,
+        "neutral_candidate_frames": 1,
+        "candidate_publication_markers": 1,
+        "confirmed_candidate_frames": 1,
+        "confirmed_closes": 5,
+        "green_frames": 1
+      }
+    ],
+    "before_publication": {
+      "cutoff": "2025-10-02T17:15:00+00:00",
+      "neutral_candidate_frames": 0,
+      "candidate_publication_markers": 0
+    },
+    "neutral_candidate_frame_starts_at": "publication close, never historical seed start",
+    "historical_seed_diagnostics": false
   },
   "synthetic": [
     "assets/geometry_metric.svg",

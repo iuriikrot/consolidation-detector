@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
   "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
-<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="800.39952pt" height="281.99952pt" viewBox="0 0 800.39952 281.99952" xmlns="http://www.w3.org/2000/svg" version="1.1">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="800.39952pt" height="365pt" viewBox="0 0 800.39952 365" xmlns="http://www.w3.org/2000/svg" version="1.1">
  <metadata>
   <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
    <cc:Work>
@@ -21,8 +21,8 @@
  </defs>
  <g id="figure_1">
   <g id="patch_1">
-   <path d="M 0 281.99952 
-L 800.39952 281.99952 
+   <path d="M 0 365 
+L 800.39952 365 
 L 800.39952 0 
 L 0 0 
 z
@@ -1444,13 +1444,14 @@ z
     </g>
    </g>
    <g id="legend_1">
-    <g id="line2d_19">
+    <path d="M 83.257656 290 L 793.19952 290" style="fill:none;stroke:#e2e8f0;stroke-width:0.8"/>
+    <g id="line2d_19" transform="translate(83.257656 310) scale(1.15) translate(-517.824754 -190.880536)">
      <path d="M 517.824754 190.880536 
 L 526.324754 190.880536 
 L 534.824754 190.880536 
 " style="fill: none; stroke-dasharray: 5.18,2.24; stroke-dashoffset: 0; stroke: #be6b20; stroke-width: 1.4"/>
     </g>
-    <g id="text_19">
+    <g id="text_19" transform="translate(83.257656 310) scale(1.15) translate(-517.824754 -190.880536)">
      <!-- Базовый прогрев: 40 предыдущих свечей -->
      <g transform="translate(541.624754 193.855536) scale(0.085 -0.085)">
       <defs>
@@ -1530,12 +1531,12 @@ z
       <use xlink:href="#DejaVuSans-3cd" transform="translate(2142.96875 0)"/>
      </g>
     </g>
-    <g id="PathCollection_2">
+    <g id="PathCollection_2" transform="translate(83.257656 337) scale(1.15) translate(-517.824754 -203.6312)">
      <g>
       <use xlink:href="#m158b4bcfb6" x="526.324754" y="204.37495" style="fill: #a14b11; stroke: #a14b11; stroke-width: 2.5"/>
      </g>
     </g>
-    <g id="text_20">
+    <g id="text_20" transform="translate(83.257656 337) scale(1.15) translate(-517.824754 -203.6312)">
      <!-- Допуск каждого окна: max(40, L) -->
      <g transform="translate(541.624754 206.6062) scale(0.085 -0.085)">
       <defs>
@@ -1725,7 +1726,7 @@ z
       <use xlink:href="#DejaVuSans-c" transform="translate(1715.8125 0)"/>
      </g>
     </g>
-    <g id="patch_15">
+    <g id="patch_15" transform="translate(440 310) scale(1.15) translate(-517.824754 -216.381864)">
      <path d="M 517.824754 219.356864 
 L 534.824754 219.356864 
 L 534.824754 213.406864 
@@ -1733,7 +1734,7 @@ L 517.824754 213.406864
 z
 " style="fill: #d4e4ee"/>
     </g>
-    <g id="text_21">
+    <g id="text_21" transform="translate(440 310) scale(1.15) translate(-517.824754 -216.381864)">
      <!-- Консервативная зрелая зависимость с признаками -->
      <g transform="translate(541.624754 219.356864) scale(0.085 -0.085)">
       <defs>
@@ -1846,7 +1847,7 @@ z
       <use xlink:href="#DejaVuSans-3cc" transform="translate(2650.359375 0)"/>
      </g>
     </g>
-    <g id="patch_16">
+    <g id="patch_16" transform="translate(440 337) scale(1.15) translate(-517.824754 -229.132528)">
      <path d="M 517.824754 232.107528 
 L 534.824754 232.107528 
 L 534.824754 226.157528 
@@ -1854,7 +1855,7 @@ L 517.824754 226.157528
 z
 " style="fill: #6f9ab7"/>
     </g>
-    <g id="text_22">
+    <g id="text_22" transform="translate(440 337) scale(1.15) translate(-517.824754 -229.132528)">
      <!-- Максимальная история поиска аналогий перед окном -->
      <g transform="translate(541.624754 232.107528) scale(0.085 -0.085)">
       <defs>
