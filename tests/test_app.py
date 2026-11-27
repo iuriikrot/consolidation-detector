@@ -105,3 +105,21 @@ def test_continuous_example_preserves_history_and_marks_the_roll():
     rows = convert_arrow_bytes_to_pandas_df(app.get('vega_lite_chart')[0].proto.data.data)
     assert set(rows.contract) == {'ESZ5'}
     assert not any('Прогрев:' in item.value for item in app.info)
+
+
+def test_deployment_replaces_old_session_results_and_preserves_instrument_selection():
+    app = AppTest.from_file(str(ROOT / 'streamlit_app.py'), default_timeout=60).run()
+    next(widget for widget in app.selectbox if widget.label.startswith('Инструмент')).select('MSFT_15min.csv').run()
+    assert not app.exception
+    # A live process can keep a session object whose old class has no block API.
+    app.session_state['result'] = object()
+    app.session_state['_package_source_revision'] = 'previous-deployment'
+    app.session_state['uploaded_input_sentinel'] = b'user-input-stays-in-session'
+    app.run()
+    assert not app.exception
+    assert app.session_state['result'].metadata['product'] == 'MSFT'
+    assert hasattr(app.session_state['result'], 'export_blocks')
+    assert app.session_state['uploaded_input_sentinel'] == b'user-input-stays-in-session'
+    assert app.session_state['_package_source_revision'] != 'previous-deployment'
+    assert next(widget for widget in app.selectbox if widget.label.startswith('Инструмент')).value == 'MSFT_15min.csv'
+    assert len(app.get('vega_lite_chart')) == 1

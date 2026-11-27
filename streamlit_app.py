@@ -11,6 +11,11 @@ import threading
 import pandas as pd
 import streamlit as st
 
+from app_bootstrap import load_local_package, reset_derived_session
+
+ROOT = Path(__file__).resolve().parent
+_project_package, PACKAGE_SOURCE_REVISION = load_local_package(ROOT)
+
 from consolidation_detector import AnalysisResult, __version__, analyze, load_csv
 from consolidation_detector.api import _matrix_values, implementation_hash, json_safe
 from consolidation_detector.ui import (
@@ -20,7 +25,6 @@ from consolidation_detector.ui import (
 from consolidation_detector.ui.blocks import build_blocks
 from consolidation_detector.ui.block_chart import interactive_block_chart, render_block_chart
 
-ROOT = Path(__file__).resolve().parent
 MAX_ROWS = 1000
 MAX_BYTES = 2 * 1024 * 1024
 
@@ -254,6 +258,7 @@ def draw_result(result):
 
 
 def main():
+    reset_derived_session(st.session_state, PACKAGE_SOURCE_REVISION)
     display_version = ".".join(__version__.split(".")[:2])
     st.set_page_config(page_title=f"Consolidation Detector · v{display_version}", page_icon="▤", layout="wide")
     st.title(f"Consolidation Detector · v{display_version}")
