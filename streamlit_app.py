@@ -67,6 +67,12 @@ PAGE_STYLE = """
     outline: 3px solid #2563eb;
     outline-offset: 2px;
 }
+/* Chart tooltips live on body and must not cover the guide after a tab switch. */
+body:has(.st-key-page_sections [role="tablist"] [role="tab"][aria-selected="true"]:nth-child(2))
+    #vg-tooltip-element {
+    display: none !important;
+    visibility: hidden !important;
+}
 @media (max-width: 640px) {
     /* The guide needs a small end margin; Streamlit otherwise reserves 10rem. */
     body:has(.st-key-page_sections [role="tablist"] [role="tab"][aria-selected="true"]:nth-child(2))
