@@ -212,11 +212,23 @@
       "first_confirmation_at": "independent actual first confirmation clock or null; completed=true and null is valid",
       "confirmed": "first_confirmation_at is present by as_of; not green maturity or quality label",
       "ui_column_labels": {
+        "observation_status": "Статус наблюдения",
         "confirmed": "Подтверждался",
-        "completed": "Наблюдение завершено",
         "first_confirmation_at": "Первое подтверждение · UTC"
       },
-      "completed_without_confirmation_label": "Завершён без подтверждения; observed ending, not expiration by timeout"
+      "censored": "not completed; ending not observed, including active right edge or interrupted coverage",
+      "ui_observation_status": {
+        "completed_true": "Завершено",
+        "not_completed_and_censor_reason_active_right_edge": "Окончание пока неизвестно",
+        "not_completed_other_barrier": "Прервано",
+        "display_copy_only": true,
+        "exported_in_candidate_csv": false,
+        "replaces_ui_flags": [
+          "completed",
+          "censored"
+        ]
+      },
+      "completed_without_confirmation_interpretation": "Завершён без подтверждения; observed ending, not expiration by timeout"
     },
     "green_frame_bounds": "min/max Close of the same consecutive confirmed v12 phase candles; OHLC bounds retained separately",
     "price_basis": "close",
@@ -302,7 +314,8 @@
         0.8,
         0.8
       ],
-      "missing_raw_elements": "replace by zero before robust centering and scaling; normalized missing elements need not equal zero"
+      "missing_raw_elements": "replace by zero before robust centering and scaling; normalized missing elements need not equal zero",
+      "distance": "sum(weight*abs(scaled_reference-scaled_history))/sum(weight)"
     },
     "local_ar": {
       "minimum_training_closes": 10,
@@ -322,6 +335,10 @@
         0.3
       ],
       "raw_fallback_for_L_below": 10
+    },
+    "contraction": {
+      "historical_volatility_rows": "max(0, i-4L) through i-1, including the seed",
+      "historical_volatility_nonpositive": "ratio=1 and contraction=0"
     }
   },
   "raw_admission": {
@@ -371,7 +388,12 @@
       ],
       "creates_missing_bars": false
     },
-    "roll_detection": "adjacent actual contract values; no manually supplied roll dates required"
+    "roll_detection": "adjacent actual contract values; no manually supplied roll dates required",
+    "available_at_constraint": "strictly later than the corresponding time; timezone-aware and strictly increasing",
+    "contract_without_roll": {
+      "raw": "optional; use symbol or OHLC when absent",
+      "continuous": "actual contract column required"
+    }
   },
   "consolidations_export": {
     "helper": "ui.consolidations.consolidations_table",

@@ -49,7 +49,8 @@ def main():
         view = compose_view(payload["cases"], snapshot_cutoff, history_limit=history_limit)
         traffic = build_traffic(payload["cases"], snapshot_cutoff, view)
         (ASSETS / filename).write_text(render_traffic_chart(
-            view, traffic, show_candidates=False, chart_type=chart_type))
+            view, traffic, show_candidates=False, chart_type=chart_type),
+            encoding="utf-8", newline="\n")
         table = consolidations_table(payload["cases"], snapshot_cutoff)
         snapshot_records.append({
             "name": name, "cutoff": snapshot_cutoff, "asset": "assets/" + filename,
@@ -93,7 +94,7 @@ def main():
         '<text x="28" y="416" font-size="14" fill="#64748b">Все значения после предусмотренной нормализации. Это эвристический балл, не вероятность.</text>',
         '</g></svg>'
     ])
-    (ASSETS / "AAPL_components.svg").write_text("\n".join(svg))
+    (ASSETS / "AAPL_components.svg").write_text("\n".join(svg), encoding="utf-8", newline="\n")
     roll_source = ROOT / "examples" / "results" / "ES_continuous_roll_15min.json.gz"
     roll_payload = json.loads(gzip.decompress(roll_source.read_bytes()))
     roll_cases = roll_payload["cases"]
@@ -106,7 +107,8 @@ def main():
     assert all(not (box["start_idx"] < roll_index <= box["end_idx"])
                for box in roll_traffic["boxes"])
     (ASSETS / "ES_continuous_roll.svg").write_text(render_traffic_chart(
-        roll_view, roll_traffic, show_candidates=False, chart_type="line"))
+        roll_view, roll_traffic, show_candidates=False, chart_type="line"),
+        encoding="utf-8", newline="\n")
     roll_record = {
         "input": "examples/ES_continuous_roll_15min.csv",
         "input_sha256": hashlib.sha256((ROOT / "examples" / "ES_continuous_roll_15min.csv").read_bytes()).hexdigest(),
@@ -158,7 +160,7 @@ def main():
         "synthetic": ["assets/geometry_metric.svg", "assets/recognition_clocks.svg", "assets/roll_history.svg"],
         "conceptual": ["assets/pipeline.svg", "assets/warmup_context.svg"],
         "rebuild": "python docs/build_figures.py",
-    }, ensure_ascii=False, indent=2) + "\n")
+    }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

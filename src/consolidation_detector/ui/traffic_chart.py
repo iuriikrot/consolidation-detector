@@ -176,7 +176,7 @@ def _line_domain(view, traffic, *, show_candidates=False, candidates=None):
 
 def interactive_traffic_chart(view, traffic, *, show_candidates=False, calendar_axis=False,
                               candidates=None, chart_type="candles"):
-    """Decorate unchanged candles with maturity and already-published candidates."""
+    """Render candles or a Close line with maturity and published candidates."""
     _validate_chart_type(chart_type)
     maturity = _rows(view, traffic)
     original = interactive_chart if calendar_axis else interactive_trading_chart
@@ -272,8 +272,9 @@ def interactive_traffic_chart(view, traffic, *, show_candidates=False, calendar_
     candidate_layers = []
     if candidate_frames or candidate_markers:
         # Candidate anchors may reach far outside the cropped candle prices.
-        # Keep the pre-existing price domain; clipping alone would still let
-        # an old anchor widen Vega-Lite's shared quantitative scale.
+        # For candles, keep the existing price domain; clipping alone would
+        # let an old anchor widen Vega-Lite's shared quantitative scale.
+        # The line view applies its Close/debug domain to all layers below.
         prices = [bar[key] for bar in view["bars"] for key in ("low", "high")]
         prices.extend(box[key] for box in _green_boxes(view, traffic) for key in ("low", "high"))
         lower, upper = min(prices), max(prices)

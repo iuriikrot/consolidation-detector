@@ -1,8 +1,8 @@
 """Measured product execution of the unchanged original CDF scoring path.
 
-Only pure helper results are reused. The upstream scorer, feature engineer,
-fixed research parameters, component explanation and eligibility are the same
-as ``extract_component_matrix``. This module never patches global classes.
+Only pure helper results are reused. The pinned scorer, feature engineer,
+fixed research parameters, component explanation and eligibility are preserved
+unchanged. This module never patches global classes.
 """
 
 from __future__ import annotations

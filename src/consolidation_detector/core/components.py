@@ -13,8 +13,9 @@ COMPONENTS = ("contraction", "range", "position", "hurst", "attention", "periodi
 def decompose_score(scored, features: pd.DataFrame, detector: ConsolidationDetector) -> dict:
     """Expose the eight existing upstream terms without changing their weights.
 
-    The first two scalar expressions are copied from score_live_window (pinned
-    core lines 1391-1402). Six other terms are returned by the original class.
+    The first two scalar expressions are copied from the consolidation_score
+    expression in the pinned score_live_window. Six other terms are returned
+    by the original class.
     The sum is checked against the actual upstream output on every sample.
     """
     window = features.iloc[scored.start_idx:scored.end_idx + 1]

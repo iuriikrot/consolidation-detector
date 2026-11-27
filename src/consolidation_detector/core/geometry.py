@@ -73,7 +73,7 @@ def range_geometry(seed):
 
     Quantiles use NumPy's linear method. Centering at the first close and
     scaling by full wick width avoids large absolute price-level effects.
-    Degenerate paths report ``has_motion=False`` and finite zero diagnostics.
+    Degenerate paths report ``has_motion=False``; diagnostics remain finite.
     R² and variance ratio are descriptive only, without small-sample p-values.
     """
     opening, high, low, close = _seed_values(seed).T

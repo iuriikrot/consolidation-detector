@@ -214,12 +214,19 @@ def draw_result(result):
         candidate_export = build_candidates(chosen, as_of, known)
         fields = ["contract", "candidate_known_at", "first_confirmation_at", "true_end_available_at",
                   "anchor_lookback", "seed_start_available_at", "seed_end_available_at",
-                  "low", "high", "confirmed", "completed", "censored"]
+                  "low", "high", "confirmed"]
         if candidate_export["boxes"]:
-            st.dataframe(pd.DataFrame(candidate_export["boxes"])[fields], hide_index=True, width="stretch",
+            candidate_display = pd.DataFrame(candidate_export["boxes"])[fields].copy()
+            candidate_display["observation_status"] = [
+                "Завершено" if box["completed"] else
+                "Окончание пока неизвестно" if box["censor_reason"] == "active_right_edge" else
+                "Прервано"
+                for box in candidate_export["boxes"]
+            ]
+            st.dataframe(candidate_display, hide_index=True, width="stretch",
                          column_config={
                              "confirmed": st.column_config.CheckboxColumn("Подтверждался"),
-                             "completed": st.column_config.CheckboxColumn("Наблюдение завершено"),
+                             "observation_status": st.column_config.TextColumn("Статус наблюдения"),
                              "first_confirmation_at": st.column_config.TextColumn("Первое подтверждение · UTC"),
                          })
         else:
@@ -228,9 +235,10 @@ def draw_result(result):
                    "Даты исходного окна указаны по закрытиям свечей UTC. Тени последующих свечей могут выходить за уровни; "
                    "выход из якоря проверяется по цене закрытия. Период наблюдения начинается с публикации кандидата. "
                    "Конец доступной истории сам по себе не означает завершение кандидата.")
-        st.caption("«Наблюдение завершено» не означает подтверждение консолидации. "
-                   "Если наблюдение завершено, а первое подтверждение отсутствует, кандидат завершён без подтверждения. "
-                   "Это окончание наблюдения, а не истечение заданного срока.")
+        st.caption("«Завершено» — окончание кандидата наблюдалось; «Окончание пока неизвестно» — достигнут конец доступной истории; "
+                   "«Прервано» — сменился контракт или возник разрыв наблюдения. "
+                   "Статус независим от «Подтверждался»: завершённый кандидат мог не получить подтверждения. "
+                   "В CSV сохранены технические флаги completed/censored и причина ограничения наблюдения.")
         candidate_table = pd.DataFrame(candidate_export["boxes"])
         candidate_table["price_mode"] = result.metadata.get("price_mode", "raw")
         st.download_button("Кандидаты CSV", "\ufeff" + candidate_table.to_csv(index=False),

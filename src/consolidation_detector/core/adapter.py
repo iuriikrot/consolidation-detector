@@ -55,7 +55,7 @@ class CDFSettings:
 
 
 def research_parameters(settings: CDFSettings) -> OptimizationParams:
-    """Map chart controls to an explicit, unoptimized CDF parameter set.
+    """Build the explicit fixed CDF parameter set from adapter settings.
 
     All eight original components receive the same weight. Breakout-only
     parameters remain explicit for the original dataclass but are not used by

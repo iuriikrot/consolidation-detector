@@ -49,7 +49,7 @@ def inline(text):
 
 
 def main():
-    lines = (HERE / "guide.md").read_text().splitlines()
+    lines = (HERE / "guide.md").read_text(encoding="utf-8").splitlines()
     out, toc = [], []
     index = 0
     heading_no = 0
@@ -127,7 +127,7 @@ h1{font-size:35px;line-height:1.2;letter-spacing:-1px;margin:0 0 24px}h2{font-si
                + '\n'.join(out) + '</main></div><footer>Автономный файл: все иллюстрации встроены. '
                'Руководство описывает фиксированный профиль v12. Синтетические схемы и реальные примеры подписаны отдельно.'
                '</footer></body></html>')
-    (HERE / "guide.html").write_text(content)
+    (HERE / "guide.html").write_text(content, encoding="utf-8", newline="\n")
     print("Built docs/guide.html (" + str(len(content.encode())) + " bytes)")
 
 

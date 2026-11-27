@@ -40,6 +40,10 @@ def test_candidate_appears_on_publication_before_any_confirmed_colouring():
     app = AppTest.from_file(str(ROOT / 'streamlit_app.py'), default_timeout=60).run()
     assert not app.exception
     preserved = deepcopy(app.session_state['result'].cases)
+    candidate_table = next(table.value for table in app.dataframe if 'observation_status' in table.value.columns)
+    assert set(candidate_table.observation_status) == {'Завершено'}
+    assert 'confirmed' in candidate_table
+    assert not {'completed', 'censored'}.intersection(candidate_table.columns)
     show = next(widget for widget in app.checkbox if widget.label == 'Диагностика: исторические уровни кандидатов')
     assert not show.value
     show.check().run()
@@ -58,6 +62,9 @@ def test_candidate_appears_on_publication_before_any_confirmed_colouring():
     before, _ = replay(40)
     assert candidate_levels(before) == []
     published, published_rows = replay(41)
+    candidate_table = next(table.value for table in app.dataframe if 'observation_status' in table.value.columns)
+    assert candidate_table.iloc[-1].observation_status == 'Окончание пока неизвестно'
+    assert not candidate_table.iloc[-1].confirmed
     levels = candidate_levels(published)
     assert len(levels) == 2
     assert all(row['candidate_left'] == row['candidate_right'] == 41 for row in levels)
@@ -70,6 +77,9 @@ def test_candidate_appears_on_publication_before_any_confirmed_colouring():
     assert published_rows.maturity_stage.isna().all()
     assert any('Первое подтверждение: пока нет' in caption.value for caption in app.caption)
     confirmed, confirmed_rows = replay(42)
+    candidate_table = next(table.value for table in app.dataframe if 'observation_status' in table.value.columns)
+    assert candidate_table.iloc[-1].observation_status == 'Окончание пока неизвестно'
+    assert candidate_table.iloc[-1].confirmed
     assert pd.isna(confirmed_rows.iloc[41].maturity_stage)
     assert confirmed_rows.iloc[42].maturity_stage == 'red'
     assert candidate_levels(confirmed)[0]['first_confirmation_at'] == '2025-10-02T17:45:00+00:00'
@@ -91,6 +101,8 @@ def test_continuous_example_preserves_history_and_marks_the_roll():
     assert result.metadata['price_mode'] == 'continuous'
     assert len(result.cases) == 1
     assert result.measurement['actual_call_count'] == 2790
+    candidate_table = next(table.value for table in app.dataframe if 'observation_status' in table.value.columns)
+    assert set(candidate_table.observation_status) == {'Завершено', 'Окончание пока неизвестно', 'Прервано'}
     chart = json.loads(app.get('vega_lite_chart')[0].proto.spec)
     assert 'ESU5' in json.dumps(chart) and 'ESZ5' in json.dumps(chart)
     assert 'Скорректированная цена' in json.dumps(chart, ensure_ascii=False)
