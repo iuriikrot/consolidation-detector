@@ -1,6 +1,6 @@
-"""Consolidation blocks with separate historical boundaries and detection clocks."""
+"""Standalone final v12 consolidation detector."""
 
-from ._version import __version__
+__version__ = "12.0.0"
 
 from .api import AnalysisResult, analyze
 from .io import load_csv, load_parquet

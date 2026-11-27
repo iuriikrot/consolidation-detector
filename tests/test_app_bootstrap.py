@@ -18,7 +18,7 @@ class AppBootstrapTests(unittest.TestCase):
                                 cwd=ROOT, text=True, capture_output=True, timeout=60)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
-    def test_mixed_module_migration_reproduces_error_then_keeps_only_new_full_frame(self):
+    def test_migration_discards_old_renderers_and_keeps_one_coherent_close_chart(self):
         self.isolated("""
             import importlib
             from pathlib import Path
@@ -34,46 +34,51 @@ class AppBootstrapTests(unittest.TestCase):
             pandas_before = sys.modules['pandas']
             foreign = types.ModuleType('unrelated_application_module')
             sys.modules[foreign.__name__] = foreign
-            sys.modules['consolidation_detector.obsolete_deployment'] = types.ModuleType('consolidation_detector.obsolete_deployment')
+            obsolete = 'consolidation_detector.ui.block_chart'
+            sys.modules[obsolete] = types.ModuleType(obsolete)
 
             def old_interactive(view, traffic, *, show_candidates=False, calendar_axis=False, candidates=None):
                 raise AssertionError('The old renderer must never be a fallback.')
             def old_svg(view, traffic, *, show_candidates=False, candidates=None):
                 raise AssertionError('The old SVG renderer must never be a fallback.')
-            traffic_chart.interactive_traffic_chart = old_interactive
-            traffic_chart.render_traffic_chart = old_svg
-            sys.modules.pop('consolidation_detector.ui.block_chart', None)
-            mixed = importlib.import_module('consolidation_detector.ui.block_chart')
-            for call in (mixed.interactive_block_chart, mixed.render_block_chart):
+            traffic_chart.interactive_traffic_chart = ui.interactive_traffic_chart = old_interactive
+            traffic_chart.render_traffic_chart = ui.render_traffic_chart = old_svg
+            for call in (ui.interactive_traffic_chart, ui.render_traffic_chart):
                 try:
-                    call({}, {}, {})
+                    call({}, {}, chart_type='line')
                 except TypeError as exc:
-                    assert 'phase_frames' in str(exc)
+                    assert 'chart_type' in str(exc)
                 else:
-                    raise AssertionError('The mixed module regression did not reproduce.')
+                    raise AssertionError('The stale-signature regression did not reproduce.')
 
             package, revision = load_local_package(root)
             assert package is not old_package
-            assert 'consolidation_detector.obsolete_deployment' not in sys.modules
+            assert obsolete not in sys.modules
             assert sys.modules['pandas'] is pandas_before
             assert sys.modules[foreign.__name__] is foreign
-            renderer = importlib.import_module('consolidation_detector.ui.block_chart')
-            from tests.test_ui_blocks import sample_case, project
-            view, traffic, blocks = project(sample_case(), 48)
-            spec = renderer.interactive_block_chart(view, traffic, blocks).to_dict()
+            renderer = importlib.import_module('consolidation_detector.ui.traffic_chart')
+            from tests.test_ui_fixtures import synthetic_case
+            from consolidation_detector.ui import compose_view, build_traffic
+            sample = synthetic_case()
+            cutoff = sample['bars'][49]['available_at']
+            view = compose_view([sample], cutoff)
+            traffic = build_traffic([sample], cutoff, view)
+            spec = renderer.interactive_traffic_chart(view, traffic, chart_type='line').to_dict()
             layers = spec['vconcat'][0]['layer']
-            full = [layer for layer in layers if layer.get('encoding', {}).get('y', {}).get('field') == 'block_low']
-            assert sum(len(layer['data']['values']) for layer in full) == 1
-            assert not any(layer.get('encoding', {}).get('y', {}).get('field') == 'phase_low' for layer in layers)
-            assert not any(layer.get('encoding', {}).get('x', {}).get('field') == 'box_clock_x' for layer in layers)
-            svg = renderer.render_block_chart(view, traffic, blocks)
-            assert 'full-block-frame' in svg and 'traffic-phase-frame' not in svg
-            assert 'traffic-box-clock' not in svg
-            old_class, old_function = package.AnalysisResult, renderer.interactive_block_chart
+            assert any(layer.get('mark', {}).get('type') == 'line'
+                       and layer.get('encoding', {}).get('y', {}).get('field') == 'close'
+                       for layer in layers)
+            assert any(layer.get('encoding', {}).get('y', {}).get('field') == 'phase_low'
+                       for layer in layers)
+            assert not any(layer.get('encoding', {}).get('y', {}).get('field') == 'block_low'
+                           for layer in layers)
+            svg = renderer.render_traffic_chart(view, traffic, chart_type='line')
+            assert 'traffic-phase-frame' in svg and 'full-block-frame' not in svg
+            old_class, old_function = package.AnalysisResult, renderer.interactive_traffic_chart
             again, again_revision = load_local_package(root)
             assert again is package and again_revision == revision
             assert again.AnalysisResult is old_class
-            assert sys.modules['consolidation_detector.ui.block_chart'].interactive_block_chart is old_function
+            assert sys.modules['consolidation_detector.ui.traffic_chart'].interactive_traffic_chart is old_function
         """)
 
     def test_revision_covers_nested_sources_and_same_size_same_timestamp_hot_changes(self):

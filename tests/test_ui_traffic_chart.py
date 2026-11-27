@@ -99,14 +99,15 @@ class TrafficChartTests(unittest.TestCase):
         self.assertEqual([group.find("s:rect", NS).attrib["fill"] for group in groups(timeline, "state-cell")],
                          [COLORS["red"], COLORS["red"], COLORS["yellow"], "#eef2f6"])
 
-    def test_cropped_phase_uses_full_age_and_full_known_ohlc_bounds(self):
+    def test_cropped_phase_uses_full_age_and_full_known_close_bounds(self):
         sample = synthetic_case()
-        sample["bars"][42].update(high=103., low=97.)
+        sample["bars"][42].update(high=103., low=97., close=100.1)
         view, traffic = projected(sample, 47, history_limit=2)
         self.assertEqual([item["phase_age"] for item in traffic["rows"]], [5, 6])
         spec = interactive_traffic_chart(view, traffic).to_dict()
         box = spec["vconcat"][0]["layer"][-1]["data"]["values"][0]
-        self.assertEqual((box["phase_low"], box["phase_high"]), (97., 103.))
+        self.assertEqual((box["phase_low"], box["phase_high"]), (100.1, 100.2))
+        self.assertEqual((box["ohlc_low"], box["ohlc_high"]), (97., 103.))
         self.assertEqual((box["box_left"], box["box_right"]), (-.46, 1.46))
         self.assertEqual(box["phase_start_utc"], sample["bars"][42]["available_at"])
         self.assertEqual([item["maturity_stage"] for item in spec["data"]["values"]], ["green", "green"])

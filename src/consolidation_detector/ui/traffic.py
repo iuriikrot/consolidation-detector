@@ -38,7 +38,9 @@ def build_traffic(cases, as_of, visible_view, *, yellow_from=3, green_from=5):
     contains only phases which have already reached green; ``phases`` also
     includes shorter phases for a descriptive table. Their coordinates are
     clipped to the visible bars, while true coordinates and full observed age
-    remain separate. Box bounds use actual confirmed candle OHLC only.
+    remain separate. Display bounds use min/max close of those same confirmed
+    candles. Their complete OHLC envelope remains in separate ohlc_low/high
+    fields; changing the display does not change detection or phase ownership.
 
     A frame is completed only on the next calculated, contiguous source close
     in the same case which no longer confirms that phase. Missing coverage,
@@ -110,7 +112,10 @@ def build_traffic(cases, as_of, visible_view, *, yellow_from=3, green_from=5):
                         "true_start_available_at": bar["available_at"],
                         "true_end_available_at": bar["available_at"],
                         "true_start_time": bar["time"], "true_end_time": bar["time"],
-                        "confirmed_closes": 0, "low": bar["low"], "high": bar["high"],
+                        "confirmed_closes": 0, "price_basis": "close",
+                        "low": bar["close"], "high": bar["close"],
+                        "close_low": bar["close"], "close_high": bar["close"],
+                        "ohlc_low": bar["low"], "ohlc_high": bar["high"],
                         "left_censored": state["phase_known_at"] != bar["available_at"],
                         "box_known_at": None,
                     }
@@ -119,7 +124,11 @@ def build_traffic(cases, as_of, visible_view, *, yellow_from=3, green_from=5):
                 stage = _stage(age, settings)
                 active.update(true_end_idx=bar["index"], source_end_idx=source,
                               true_end_available_at=bar["available_at"], true_end_time=bar["time"],
-                              low=min(active["low"], bar["low"]), high=max(active["high"], bar["high"]),
+                              low=min(active["low"], bar["close"]), high=max(active["high"], bar["close"]),
+                              close_low=min(active["close_low"], bar["close"]),
+                              close_high=max(active["close_high"], bar["close"]),
+                              ohlc_low=min(active["ohlc_low"], bar["low"]),
+                              ohlc_high=max(active["ohlc_high"], bar["high"]),
                               stage=stage, color=COLORS[stage])
                 if age == settings["green_from"]:
                     active["box_known_at"] = bar["available_at"]

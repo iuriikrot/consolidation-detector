@@ -16,17 +16,19 @@ from app_bootstrap import load_local_package, reset_derived_session
 ROOT = Path(__file__).resolve().parent
 _project_package, PACKAGE_SOURCE_REVISION = load_local_package(ROOT)
 
-from consolidation_detector import AnalysisResult, __version__, analyze, load_csv
+from consolidation_detector import AnalysisResult, analyze, load_csv
 from consolidation_detector.api import _matrix_values, implementation_hash, json_safe
+from consolidation_detector.ui.consolidations import consolidations_table
 from consolidation_detector.ui import (
-    build_candidates, build_traffic, compose_view,
-    observation_summary, render_traffic_timeline,
+    build_candidates, build_traffic, compose_view, interactive_traffic_chart,
+    observation_summary, render_traffic_chart, render_traffic_timeline,
 )
-from consolidation_detector.ui.blocks import build_blocks
-from consolidation_detector.ui.block_chart import interactive_block_chart, render_block_chart
 
 MAX_ROWS = 1000
 MAX_BYTES = 2 * 1024 * 1024
+LABELS = {"inactive": "Нет активного кандидата", "forming": "Формируется",
+          "consolidating": "Консолидация подтверждается", "directional_inside": "Направленное движение",
+          "uncertain": "Подтверждение приостановлено", "ended": "Наблюдение завершено"}
 
 
 @st.cache_resource
@@ -115,14 +117,16 @@ def draw_result(result):
                          key=f"replay-{generation}") if len(dates) > 1 else 0
     as_of = dates[position]
     st.caption(f"Доступно на {pd.Timestamp(as_of):%d.%m.%Y %H:%M} UTC · свеча {position+1}/{len(dates)}")
-    settings = st.columns([2, 1])
+    settings = st.columns([2, 2, 1])
     history = settings[0].select_slider("Свечей на графике", options=[80, 150, 300, 600, "Все"], value=300)
-    calendar_axis = settings[1].checkbox("Календарная ось", value=False)
+    chart_label = settings[1].radio("Вид графика", ["Свечи", "Линия Close"], horizontal=True)
+    chart_type = "line" if chart_label == "Линия Close" else "candles"
+    calendar_axis = settings[2].checkbox("Календарная ось", value=False)
     with st.expander("Цвета и диагностика"):
         cols = st.columns(2)
         yellow = int(cols[0].number_input("Жёлтый с подтверждения №", 2, 49, 3))
         green = int(cols[1].number_input("Зелёный с подтверждения №", 3, 50, 5))
-        show_candidate_levels = st.checkbox("Исторические уровни исходных кандидатов", False)
+        show_candidate_levels = st.checkbox("Диагностика: исторические уровни кандидатов", False)
         show_anchors = st.checkbox("Диагностика исходных CDF-якорей", False)
         st.caption("Возраст — число подтверждений подряд. Изменение цветов не меняет расчёт детектора.")
     if green <= yellow:
@@ -131,51 +135,38 @@ def draw_result(result):
     view = compose_view(chosen, as_of, history_limit=None if history == "Все" else history,
                         contract=shown_contract)
     traffic = build_traffic(chosen, as_of, view, yellow_from=yellow, green_from=green)
-    block_view = build_blocks(chosen, as_of, view)
     candidate_view = build_candidates(chosen, as_of, view) if show_candidate_levels else None
     observation = observation_summary(view, traffic)
     current = view["current"]
     if view["coverage"][-1] == "warmup":
         st.info("Прогрев: для первых исходных оценок нужны 40 предыдущих свечей.")
-    elif block_view["boxes"]:
-        latest = block_view["boxes"][-1]
-        st.subheader({"active": "Полный блок наблюдается", "accepted": "Последний блок принят",
-                      "rejected": "Последний блок отклонён", "censored": "Наблюдение блока прервано"}[latest["status"]])
-        started = pd.Timestamp(latest["start_time"]).strftime("%d.%m.%Y %H:%M")
-        detected = pd.Timestamp(latest["detected_at"]).strftime("%d.%m.%Y %H:%M")
-        st.caption(f"Последний показанный блок: начало первой свечи {started} UTC · Обнаружен {detected} UTC")
     else:
-        st.subheader("Полный блок пока не обнаружен")
-    if show_candidate_levels and current.get("candidate_known_at") is not None:
+        st.subheader(LABELS[current["state"]])
+    if current.get("candidate_known_at") is not None:
         published = pd.Timestamp(current["candidate_known_at"]).strftime("%d.%m.%Y %H:%M:%S")
         confirmation = current.get("first_confirmation_at")
         confirmed_label = (pd.Timestamp(confirmation).strftime("%d.%m.%Y %H:%M:%S") + " UTC"
                            if confirmation is not None else "пока нет")
         st.caption(f"Кандидат опубликован: {published} UTC · Первое подтверждение: {confirmed_label}")
-    cols = st.columns(4)
+    cols = st.columns(3)
     cols[0].metric("Подтверждений подряд", observation["phase_age"] or "—")
     cols[1].metric("Текущее окно", current.get("current_lookback") or "—")
     cols[2].metric("Подтверждено на графике", sum(s["state"] == "consolidating" for s in view["states"]))
-    cols[3].metric("Полных блоков на графике", len(block_view["boxes"]))
-    st.altair_chart(interactive_block_chart(view, traffic, block_view, show_candidates=show_anchors,
-                                           candidates=candidate_view,
-                                           calendar_axis=calendar_axis), width="stretch")
-    st.caption("Одна синяя рамка — один полный блок: от начала подтверждающего окна до последней включённой свечи. "
-               "Ромб внутри отмечает закрытие, когда блок впервые обнаружен. "
-               "Историческая часть рамки появляется только после обнаружения; до него сигнала нет.")
-    st.caption("В 12.1 все свечи блока вместе с тенями помещаются в фиксированном диапазоне. "
-               "Первая свеча с high/low за границей завершает блок и в него не включается; "
-               "окончание устанавливается на её закрытии.")
-    st.caption("Сплошная синяя рамка — завершённый принятый блок; пунктир — окончание ещё не установлено. "
-               "Серая рамка — завершённый участок, не прошедший итоговую проверку геометрии. "
-               "Цвет свечей показывает текущие подтверждения; их пауза сама по себе не разрезает полный блок.")
+    st.altair_chart(interactive_traffic_chart(view, traffic, show_candidates=show_anchors,
+                                             candidates=candidate_view,
+                                             calendar_axis=calendar_axis,
+                                             chart_type=chart_type), width="stretch")
     if show_candidate_levels:
         st.caption("Серые горизонтальные пунктирные линии — минимум и максимум исторического окна до сигнала. "
                    "Они появляются с публикации кандидата; квадрат отмечает это закрытие. "
                    "Последующие свечи могут занимать лишь часть исходного диапазона. "
                    "В подсказке указаны размер и даты исходного окна. Показаны также кандидаты без подтверждения.")
-    st.caption("Красный → жёлтый → зелёный показывают число подтверждений подряд. "
-               "Ранние цвета сохраняются и не обозначают вероятности или полноту обучающего блока.")
+    st.caption("Красный → жёлтый → зелёный показывают длительность подтверждения. Ранние цвета сохраняются. "
+               "Зелёная рамка показывает диапазон закрытий подтверждённой фазы и впервые доступна на закрытии с ромбом; "
+               "её пунктир означает, что окончание ещё неизвестно.")
+    st.caption("Границы рамки — минимальный и максимальный Close входящих в неё свечей. "
+               "В свечном режиме тела и тени могут выходить за рамку. "
+               "Переключение вида графика сохраняет расчёты и времена сигналов.")
     st.caption("Колесо — масштаб, перетаскивание — сдвиг, двойной щелчок — сброс. "
                + ("Ось сохраняет реальное течение времени." if calendar_axis else
                   "Периоды без свечей сжаты; в подсказках указано настоящее время UTC."))
@@ -188,54 +179,36 @@ def draw_result(result):
         st.json(json_safe(observation))
     with st.expander("Разобрать последнюю показанную свечу"):
         explain_close(result, view["bars"][-1])
-    # Full known prefix is exported, independent of display cropping and age colours.
-    exported = result.export_blocks(as_of=as_of)
-    exported["blocks"] = [block for block in exported["blocks"]
-                          if shown_contract is None or block["contract"] == shown_contract]
-    exported["rejections"] = [item for item in exported["rejections"]
-                              if shown_contract is None or item["contract"] == shown_contract]
-    training = [block for block in exported["blocks"] if block["status"] == "accepted"
-                and block["completed"] and not block["censored"] and block["end_known_at"] is not None]
-    exported["training_eligible_count"] = len(training)
-    exported["selected_contract"] = shown_contract
-    fields = ["block_id", "case_id", "contract", "start_idx", "end_idx", "detected_idx",
-              "start_time", "start_available_at", "end_time", "end_available_at",
-              "detected_at", "end_known_at", "low", "high", "status", "completed", "censored",
-              "observed_bars", "formation_bars", "confirmed_closes", "bridge_closes",
-              "training_eligible", "end_reason", "censor_reason"]
-    block_table = pd.DataFrame(exported["blocks"], columns=fields)
-    training_table = pd.DataFrame(training, columns=fields)
-    block_table["price_mode"] = result.metadata.get("price_mode", "raw")
-    training_table["price_mode"] = result.metadata.get("price_mode", "raw")
-    st.subheader("Полные блоки · известные к выбранному моменту")
-    if exported["blocks"]:
-        st.dataframe(block_table.drop(columns=["case_id", "block_id"]), hide_index=True, width="stretch")
-    else:
-        st.info("Полных блоков к этому закрытию ещё не обнаружено.")
-    st.caption(f"Готовых блоков для обучения: {len(training)}. "
-               "Открытые, прерванные и отклонённые участки в положительную разметку не включаются. "
-               "Отсутствие принятого блока само по себе не является отрицательной меткой.")
-    cols = st.columns(4)
-    cols[0].download_button("Все блоки CSV", "\ufeff" + block_table.to_csv(index=False),
-                           "consolidation-12.1-blocks.csv", "text/csv")
-    cols[1].download_button("Для обучения CSV", "\ufeff" + training_table.to_csv(index=False),
-                           "consolidation-12.1-training.csv", "text/csv")
-    cols[2].download_button("Блоки JSON", json.dumps(exported, ensure_ascii=False, indent=2),
-                           "consolidation-12.1-blocks.json", "application/json")
-    cols[3].download_button("График SVG", render_block_chart(view, traffic, block_view,
-                            show_candidates=show_anchors, candidates=candidate_view),
-                            "consolidation-12.1.svg", "image/svg+xml")
-    with st.expander("Подробности блоков · границы и решения"):
-        st.json(json_safe(exported))
-    with st.expander("Диагностика v12 · отдельные подтверждённые фазы"):
-        phase_export = result.export_phases(as_of)
-        st.caption("Это исходные подтверждения v12, используемые при обнаружении полного блока 12.1. "
-                   "Они не являются конечной разметкой полных блоков.")
-        if phase_export["phases"]:
-            st.dataframe(pd.DataFrame(phase_export["phases"]), hide_index=True, width="stretch")
-        else:
-            st.info("Подтверждённых фаз пока нет.")
+    # Full known prefix is exported, independent of display history length.
     known = compose_view(chosen, as_of, history_limit=None, contract=shown_contract)
+    phase_table = consolidations_table(chosen, as_of,
+        price_mode=result.metadata.get("price_mode", "raw"), yellow_from=yellow, green_from=green)
+    if shown_contract is not None:
+        phase_table = phase_table.loc[phase_table.contract == shown_contract].reset_index(drop=True)
+    st.subheader("Консолидации, известные к этому моменту")
+    if not phase_table.empty:
+        fields = ["contract", "start_available_at", "end_available_at", "detected_at", "frame_known_at",
+                  "ended_known_at", "close_low", "close_high", "confirmed_closes", "completed"]
+        st.dataframe(phase_table[fields], hide_index=True, width="stretch")
+    else:
+        st.info("К этому моменту ни одна фаза ещё не достигла стадии появления рамки.")
+    st.caption("Скачивание включает все рамки для выбранного контракта до выбранного исторического момента, "
+               "независимо от масштаба графика. detected_at — первое подтверждение фазы; frame_known_at — появление рамки. "
+               "end_available_at — последнее включённое закрытие; ended_known_at — когда стало известно окончание. "
+               "Незавершённые и прерванные наблюдения отмечены отдельно.")
+    exported = json_safe({"kind": "observed-v12-consolidations", "version": "12.0.0", "as_of": as_of,
+                          "price_mode": result.metadata.get("price_mode", "raw"), "price_basis": "close",
+                          "yellow_from": yellow, "green_from": green,
+                          "consolidations": phase_table.to_dict("records")})
+    cols = st.columns(3)
+    cols[0].download_button("Скачать консолидации", "\ufeff" + phase_table.to_csv(index=False),
+                            "consolidations.csv", "text/csv")
+    cols[1].download_button("Консолидации JSON", json.dumps(exported, ensure_ascii=False, indent=2),
+                            "consolidations.json", "application/json")
+    cols[2].download_button("График SVG", render_traffic_chart(view, traffic, show_candidates=show_anchors,
+                                                            candidates=candidate_view,
+                                                            chart_type=chart_type),
+                            "consolidation-v12.svg", "image/svg+xml")
     with st.expander("Исходные кандидаты · все известные к выбранному моменту"):
         candidate_export = build_candidates(chosen, as_of, known)
         fields = ["contract", "candidate_known_at", "first_confirmation_at", "true_end_available_at",
@@ -259,10 +232,9 @@ def draw_result(result):
 
 def main():
     reset_derived_session(st.session_state, PACKAGE_SOURCE_REVISION)
-    display_version = ".".join(__version__.split(".")[:2])
-    st.set_page_config(page_title=f"Consolidation Detector · v{display_version}", page_icon="▤", layout="wide")
-    st.title(f"Consolidation Detector · v{display_version}")
-    st.caption("Полные блоки консолидации, время обнаружения и разметка для обучения")
+    st.set_page_config(page_title="Consolidation Detector · v12", page_icon="▤", layout="wide")
+    st.title("Consolidation Detector · v12")
+    st.caption("Исследовательский определитель консолидаций по закрытым OHLC-свечам")
     st.markdown("Исходная модель: [tg12/cdf](https://github.com/tg12/cdf), MIT. "
                 "Здесь используется её закреплённая реализация и фиксированные правила причинного подтверждения.")
     chart_tab, help_tab = st.tabs(["График", "Как это работает"])
@@ -271,7 +243,7 @@ def main():
         guide = ROOT / "docs" / "guide.html"
         if guide.exists():
             raw = guide.read_text(encoding="utf-8")
-            st.download_button("Скачать руководство HTML", raw, "consolidation-12.1-guide.html", "text/html")
+            st.download_button("Скачать руководство HTML", raw, "consolidation-v12-guide.html", "text/html")
             st.iframe(raw, height=1100, alt="Полное руководство по определителю консолидаций")
         else:
             st.markdown((ROOT / "README.md").read_text())
@@ -332,7 +304,7 @@ def main():
                 if result is not None:
                     st.session_state.result = result
         source_columns[2].caption("Расчёт")
-        run = source_columns[2].button("Рассчитать заново" if "result" in st.session_state else "Рассчитать v12.1", type="primary")
+        run = source_columns[2].button("Рассчитать заново" if "result" in st.session_state else "Рассчитать v12", type="primary")
         if run:
             lock = calculation_lock()
             if not lock.acquire(blocking=False):

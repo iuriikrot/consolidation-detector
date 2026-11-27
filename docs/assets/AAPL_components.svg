@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 435" role="img" aria-label="Восемь компонент базового CDF-балла AAPL">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 435" role="img" aria-label="Восемь компонент исходного балла AAPL на одном закрытии">
 <rect width="1100" height="435" rx="16" fill="#f8fafc"/>
 <g font-family="DejaVu Sans,Arial,sans-serif" fill="#0f172a">
-<text x="28" y="38" font-size="22" font-weight="bold">Сохранённый base: AAPL, CDF L=12</text>
+<text x="28" y="38" font-size="22" font-weight="bold">Один исходный балл: AAPL, L=12</text>
 <text x="28" y="66" font-size="16">Публикация UTC 2025-10-02T17:30:00+00:00; балл = 0.576031</text>
 <text x="28" y="116" font-size="16">contraction</text>
 <rect x="190" y="100" width="700" height="23" rx="3" fill="#e2e8f0"/>
@@ -35,6 +35,6 @@
 <rect x="190" y="324" width="700" height="23" rx="3" fill="#e2e8f0"/>
 <rect x="190" y="324" width="58.727" height="23" rx="3" fill="#2563eb"/>
 <text x="910" y="341" font-size="16">0.083896</text>
-<text x="28" y="389" font-size="16">Каждый вклад имеет вес 1/8. Итоговый балл не является вероятностью.</text>
-<text x="28" y="416" font-size="14" fill="#64748b">12.1 использует первое пригодное подтверждённое окно base; этот рисунок объясняет исходную оценку.</text>
+<text x="28" y="389" font-size="16">Каждая строка имеет вес 1/8. Порог 0.45 относится к среднему, а не к отдельной строке.</text>
+<text x="28" y="416" font-size="14" fill="#64748b">Все значения после предусмотренной нормализации. Это эвристический балл, не вероятность.</text>
 </g></svg>

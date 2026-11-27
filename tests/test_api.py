@@ -26,9 +26,8 @@ def test_closed_prefix_excludes_future_poison():
     future = analyze(poisoned, as_of=cutoff)
     pd.testing.assert_frame_equal(original.scores, future.scores, check_exact=True)
     assert original.states == future.states
-    assert original.blocks == future.blocks
     assert len(future.bars) == 55
-    assert json.loads(json.dumps(future.to_dict(), allow_nan=False))["kind"] == "consolidation-detector-v12.1"
+    assert json.loads(json.dumps(future.to_dict(), allow_nan=False))["kind"] == "consolidation-detector-v12"
 
 
 def test_as_of_includes_exact_close_but_not_one_nanosecond_before():

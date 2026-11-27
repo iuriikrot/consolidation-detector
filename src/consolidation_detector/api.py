@@ -1,4 +1,4 @@
-"""Provider-independent v12.1 blocks over the pinned causal v12 calculation."""
+"""Provider-independent API for one fixed, causal v12 detector profile."""
 
 from dataclasses import dataclass
 import hashlib
@@ -10,7 +10,6 @@ import numpy as np
 import pandas as pd
 
 from .io import _with_close
-from ._version import __version__
 
 OHLC = ("open", "high", "low", "close")
 LOOKBACKS = (8, 12, 20, 32, 50)
@@ -131,19 +130,7 @@ def implementation_hash():
     """Hash the packaged calculation code, independent of installation path."""
     root = Path(__file__).parent
     digest = hashlib.sha256()
-    paths = [Path(__file__), root / "io.py", root / "_version.py",
-             *root.glob("core/*.py"), *root.glob("_vendor/cdf/*.py")]
-    for path in sorted(paths):
-        digest.update(path.relative_to(root).as_posix().encode() + b"\0" + path.read_bytes())
-    return digest.hexdigest()
-
-
-def base_calculation_hash():
-    """Fingerprint the pinned score/state calculation independently of block assembly."""
-    root = Path(__file__).parent
-    digest = hashlib.sha256()
-    paths = [root / "io.py", *(path for path in root.glob("core/*.py") if path.name != "blocks.py"),
-             *root.glob("_vendor/cdf/*.py")]
+    paths = [Path(__file__), root / "io.py", *root.glob("core/*.py"), *root.glob("_vendor/cdf/*.py")]
     for path in sorted(paths):
         digest.update(path.relative_to(root).as_posix().encode() + b"\0" + path.read_bytes())
     return digest.hexdigest()
@@ -170,37 +157,8 @@ class AnalysisResult:
         return pd.DataFrame(rows)
 
     def to_dict(self) -> dict:
-        exported = self.export_blocks()
-        return json_safe({"kind": "consolidation-detector-v12.1", "metadata": self.metadata,
-                          "measurement": self.measurement, "cases": self.cases,
-                          "blocks": exported["blocks"], "block_rejections": exported["rejections"]})
-
-    @property
-    def blocks(self) -> list[dict]:
-        """Full blocks observed by this result's cutoff; active/censored are retained."""
-        return self.export_blocks()["blocks"]
-
-    def export_blocks(self, as_of=None, *, training_only=False) -> dict:
-        """Rebuild a causal prefix; training includes only accepted completed blocks.
-
-        Historical block starts may precede detection. Final bounds and outcomes
-        are labels, not features available at those historical starts. A censored
-        ending is never an observed breakout or an automatic negative example.
-        """
-        from .core.blocks import assemble_blocks
-        cutoff = self.metadata["as_of"] if as_of is None else as_of
-        result = assemble_blocks(self.cases, as_of=cutoff)
-        blocks = result["blocks"]
-        if training_only:
-            blocks = [block for block in blocks
-                      if block["status"] == "accepted" and block["completed"]
-                      and not block["censored"] and block["end_known_at"] is not None]
-        return json_safe({**result, "kind": "training-consolidation-blocks" if training_only
-                          else "observed-consolidation-blocks", "version": __version__,
-                          "run_id": self.metadata["run_id"], "blocks": blocks,
-                          "training_only": bool(training_only),
-                          "price_mode": self.metadata.get("price_mode", "raw"),
-                          "base_profile": "12.0.0"})
+        return json_safe({"kind": "consolidation-detector-v12", "metadata": self.metadata,
+                          "measurement": self.measurement, "cases": self.cases})
 
     def export_phases(self, as_of=None) -> dict:
         """Only phases known at the requested replay close (requires app extra)."""
@@ -216,7 +174,7 @@ class AnalysisResult:
 def analyze(data: pd.DataFrame, *, as_of=None, interval=None,
             price_mode: str = "raw",
             progress: Callable[[int, int], None] | None = None) -> AnalysisResult:
-    """Calculate pinned v12 evidence and v12.1 full blocks without fitting thresholds.
+    """Calculate final v12 on every eligible closed bar, without fitting a threshold.
 
     ``price_mode='raw'`` uses separate contract histories, preserving the
     original profile. ``'continuous'`` accepts an already adjusted coherent
@@ -293,10 +251,7 @@ def analyze(data: pd.DataFrame, *, as_of=None, interval=None,
     measurement = {"actual_call_count": done_before, "expected_calls": total,
                    "segments": measurements, "closed_rows": len(frame),
                    "valid_rows": int(frame["valid"].sum()), "excluded_rows": int((~frame["valid"]).sum())}
-    metadata = {"version": __version__, "base_profile": "12.0.0",
-                "base_calculation_sha256": base_calculation_hash(),
-                "block_profile": "confirmed-witness-fixed-reference-ohlc-exit",
-                "as_of": cutoff.isoformat(), "product": product,
+    metadata = {"version": "12.0.0", "as_of": cutoff.isoformat(), "product": product,
                 "run_id": run_id, "implementation_sha256": code_hash,
                 "raw_threshold": .45, "lookbacks": list(LOOKBACKS), "warmup_previous_bars": 40,
                 "price_mode": price_mode,

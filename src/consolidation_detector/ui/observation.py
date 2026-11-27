@@ -17,10 +17,12 @@ def _unique(items, predicate):
     return matches[0] if len(matches) == 1 else None
 
 
-def _range(item, low, high, lookback=None, known_at=None):
+def _range(item, low, high, lookback=None, known_at=None, *, price_basis=None):
     if item is None or item.get(low) is None or item.get(high) is None:
         return None
     result = {"low": item[low], "high": item[high]}
+    if price_basis is not None:
+        result["price_basis"] = price_basis
     if lookback is not None:
         result["lookback"] = item.get(lookback)
     if known_at is not None:
@@ -35,7 +37,9 @@ def observation_summary(view, traffic):
     sideways-market label. ``has_market_observation`` is false during warmup,
     unavailable coverage, and an empty view. The three range objects have
     intentionally different meanings: the phase's initial witness, the
-    current witness, and the envelope of actual confirmed candles.
+    current witness, and the close envelope of actual confirmed candles.
+    Witnesses and the raw CDF anchor retain their original OHLC basis; the
+    separate confirmed_ohlc_envelope preserves those candles' complete range.
 
     The product policies evaluate ``local_direction`` on their eight-close
     local window, independently of the possibly wider current witness.
@@ -50,7 +54,8 @@ def observation_summary(view, traffic):
         "phase_known_at": None, "box_known_at": None,
         "phase_age": None, "maturity_stage": None,
         "phase_range": None, "current_range": None,
-        "confirmed_envelope": None, "raw_anchor": None,
+        "display_price_basis": "close",
+        "confirmed_envelope": None, "confirmed_ohlc_envelope": None, "raw_anchor": None,
         "broad_range_supported": None, "local_direction": None,
         "local_direction_lookback": None, "scale_conflict": None,
     }
@@ -68,7 +73,7 @@ def observation_summary(view, traffic):
         has_market_observation=True, episode_id=state.get("episode_id"),
         candidate_known_at=state.get("candidate_known_at"),
         first_confirmation_at=state.get("first_confirmation_at"),
-        current_range=_range(state, "current_low", "current_high", "current_lookback"),
+        current_range=_range(state, "current_low", "current_high", "current_lookback", price_basis="ohlc"),
         broad_range_supported=state.get("broad_range_supported"),
         local_direction=state.get("local_direction"),
         local_direction_lookback=8 if state.get("current_lookback") is not None else None,
@@ -76,7 +81,7 @@ def observation_summary(view, traffic):
     )
     if state.get("episode_id") is not None:
         summary["raw_anchor"] = _range(
-            state, "anchor_low", "anchor_high", "anchor_lookback", "candidate_known_at")
+            state, "anchor_low", "anchor_high", "anchor_lookback", "candidate_known_at", price_basis="ohlc")
         if "anchor_contract" in state:
             summary["raw_anchor_contract"] = state["anchor_contract"]
     if state["state"] != "consolidating":
@@ -89,7 +94,7 @@ def observation_summary(view, traffic):
     phase = _unique(view.get("phases", []), lambda item:
                     _owner(item) == owner and item["start_idx"] <= bar["index"] <= item["end_idx"])
     summary["phase_range"] = _range(
-        phase, "phase_band_low", "phase_band_high", "phase_lookback", "phase_known_at")
+        phase, "phase_band_low", "phase_band_high", "phase_lookback", "phase_known_at", price_basis="ohlc")
 
     row = _unique(traffic.get("rows", []), lambda item:
                   _owner(item) == owner and all(item.get(key) == bar.get(key)
@@ -107,10 +112,14 @@ def observation_summary(view, traffic):
     summary.update(display_phase_id=list(display_id), phase_age=row.get("phase_age"),
                    maturity_stage=row.get("maturity_stage"))
     if traffic_phase is not None:
-        envelope = _range(traffic_phase, "low", "high")
+        envelope = _range(traffic_phase, "close_low", "close_high", price_basis="close")
         if envelope is not None:
             envelope["confirmed_closes"] = traffic_phase["confirmed_closes"]
         summary["confirmed_envelope"] = envelope
+        ohlc_envelope = _range(traffic_phase, "ohlc_low", "ohlc_high", price_basis="ohlc")
+        if ohlc_envelope is not None:
+            ohlc_envelope["confirmed_closes"] = traffic_phase["confirmed_closes"]
+        summary["confirmed_ohlc_envelope"] = ohlc_envelope
         if row.get("maturity_stage") == "green":
             summary["box_known_at"] = traffic_phase.get("box_known_at")
     return summary

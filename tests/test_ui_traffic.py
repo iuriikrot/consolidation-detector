@@ -94,9 +94,32 @@ class TrafficProjectionTests(unittest.TestCase):
         self.assertEqual(phase["source_start_idx"], 42)
         self.assertEqual(phase["confirmed_closes"], 6)
         self.assertEqual(phase["visible_confirmed_closes"], 2)
-        self.assertEqual((phase["low"], phase["high"]), (98., 104.))
+        self.assertEqual((phase["low"], phase["high"]), (100.2, 100.2))
+        self.assertEqual((phase["ohlc_low"], phase["ohlc_high"]), (98., 104.))
+        self.assertEqual(phase["price_basis"], "close")
         self.assertTrue(phase["clipped_left"])
         self.assertFalse(phase["completed"])
+
+    def test_close_bounds_ignore_huge_wicks_but_preserve_ohlc_and_states(self):
+        case = fixture()
+        for index, value in enumerate((100.05, 100.15, 100.4, 100.1, 100.3, 100.25), 42):
+            case["bars"][index]["close"] = value
+        case["bars"][42].update(low=1., high=300.)
+        original = deepcopy(case)
+        cutoff = case["bars"][47]["available_at"]
+        full = compose_view([case], cutoff, history_limit=None)
+        cropped = compose_view([case], cutoff, history_limit=2)
+        complete = build_traffic([case], cutoff, full)["boxes"][0]
+        clipped = build_traffic([case], cutoff, cropped)["boxes"][0]
+        for box in (complete, clipped):
+            self.assertEqual((box["low"], box["high"]), (100.05, 100.4))
+            self.assertEqual((box["close_low"], box["close_high"]), (100.05, 100.4))
+            self.assertEqual((box["ohlc_low"], box["ohlc_high"]), (1., 300.))
+            self.assertEqual(box["price_basis"], "close")
+            self.assertEqual(box["confirmed_closes"], 6)
+            self.assertEqual(box["box_known_at"], case["bars"][46]["available_at"])
+        self.assertEqual(case, original)
+        self.assertEqual(full, compose_view([case], cutoff, history_limit=None))
 
     def test_past_row_stages_never_repaint_with_later_green_or_completion(self):
         case = fixture()
@@ -117,7 +140,8 @@ class TrafficProjectionTests(unittest.TestCase):
             state.update(idx="POISON", state="POISON", phase_id={"future": True},
                          anchor_low="POISON", current_lookback="POISON")
         self.assertEqual(expected, build_traffic([changed], at, view))
-        self.assertEqual((expected["boxes"][0]["low"], expected["boxes"][0]["high"]), (99., 101.))
+        self.assertEqual((expected["boxes"][0]["low"], expected["boxes"][0]["high"]), (100.2, 100.2))
+        self.assertEqual((expected["boxes"][0]["ohlc_low"], expected["boxes"][0]["ohlc_high"]), (99., 101.))
         self.assertNotIn("FORBIDDEN", json.dumps(expected))
 
     def test_bounds_use_confirmed_candles_not_raw_anchor_seed_or_stop_candle(self):
@@ -125,9 +149,11 @@ class TrafficProjectionTests(unittest.TestCase):
         case["bars"][20].update(low=1., high=300.)
         case["bars"][47].update(low=2., high=200.)
         phase = project(case, 47)["boxes"][0]
-        self.assertEqual((phase["low"], phase["high"]), (99., 101.))
+        self.assertEqual((phase["low"], phase["high"]), (100.2, 100.2))
+        self.assertEqual((phase["ohlc_low"], phase["ohlc_high"]), (99., 101.))
         at_first = project(case, 42)["phases"][0]
-        self.assertEqual((at_first["low"], at_first["high"]), (99., 101.))
+        self.assertEqual((at_first["low"], at_first["high"]), (100.2, 100.2))
+        self.assertEqual((at_first["ohlc_low"], at_first["ohlc_high"]), (99., 101.))
 
     def test_missing_calculation_censors_and_resets_age_without_joining_same_phase(self):
         case = fixture(length=12)

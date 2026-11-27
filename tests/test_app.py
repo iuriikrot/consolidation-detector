@@ -34,10 +34,14 @@ def test_bundled_examples_replay_and_scope_reset():
     assert len(app.get('vega_lite_chart')) == 1
 
 
-def test_full_block_has_historical_start_and_separate_detection_clock():
+def test_candidate_appears_on_publication_before_any_confirmed_colouring():
     app = AppTest.from_file(str(ROOT / 'streamlit_app.py'), default_timeout=60).run()
     assert not app.exception
     preserved = deepcopy(app.session_state['result'].cases)
+    show = next(widget for widget in app.checkbox if widget.label == 'Диагностика: исторические уровни кандидатов')
+    assert not show.value
+    show.check().run()
+    assert not app.exception
 
     def replay(index):
         next(widget for widget in app.slider if widget.label.startswith('Исторический')).set_value(index).run()
@@ -45,41 +49,35 @@ def test_full_block_has_historical_start_and_separate_detection_clock():
         chart = app.get('vega_lite_chart')[0].proto
         return json.loads(chart.spec), convert_arrow_bytes_to_pandas_df(chart.data.data)
 
-    def frames(spec):
+    def candidate_levels(spec):
         return [row for layer in spec['vconcat'][0]['layer']
-                for row in layer.get('data', {}).get('values', []) if 'block_left' in row]
+                for row in layer.get('data', {}).get('values', []) if 'candidate_left' in row]
 
-    before, before_rows = replay(41)
-    assert frames(before) == []
-    assert before_rows.maturity_stage.isna().all()
+    before, _ = replay(40)
+    assert candidate_levels(before) == []
+    published, published_rows = replay(41)
+    levels = candidate_levels(published)
+    assert len(levels) == 2
+    assert all(row['candidate_left'] == row['candidate_right'] == 41 for row in levels)
+    assert all(row['candidate_known_at'] == '2025-10-02T17:30:00+00:00' for row in levels)
+    assert all(row['first_confirmation_at'] is None for row in levels)
+    assert {row['candidate_price'] for row in levels} == {254.15, 258.18}
+    assert all(row['anchor_lookback'] == 32 for row in levels)
+    assert all(row['seed_end_available_at'] == '2025-10-02T17:15:00+00:00' for row in levels)
+    assert any('Серые горизонтальные пунктирные линии' in caption.value for caption in app.caption)
+    assert published_rows.maturity_stage.isna().all()
+    assert any('Первое подтверждение: пока нет' in caption.value for caption in app.caption)
     confirmed, confirmed_rows = replay(42)
-    box = frames(confirmed)[0]
-    assert (box['block_left'], box['block_right']) == (32.5, 42.5)
-    assert box['detected_at'] == '2025-10-02T17:45:00+00:00'
-    assert box['end_known_at'] is None
-    assert box['status'] == 'active'
-    assert (box['block_low'], box['block_high']) == (256.09, 258.18)
     assert pd.isna(confirmed_rows.iloc[41].maturity_stage)
     assert confirmed_rows.iloc[42].maturity_stage == 'red'
-    bridged, _ = replay(48)
-    assert len(frames(bridged)) == 1
-    assert frames(bridged)[0]['bridge_closes'] == 2
-    assert frames(bridged)[0]['end_known_at'] is None
-    finished, finished_rows = replay(52)
-    assert len(frames(finished)) == 1
-    assert frames(finished)[0]['status'] == 'accepted'
-    assert frames(finished)[0]['block_right'] == 51.5
-    assert frames(finished)[0]['end_known_at'] == '2025-10-03T13:45:00+00:00'
-    assert any('Готовых блоков для обучения: 1.' in caption.value for caption in app.caption)
-    show = next(widget for widget in app.checkbox if widget.label == 'Исторические уровни исходных кандидатов')
-    assert not show.value
-    show.check().run()
+    assert candidate_levels(confirmed)[0]['first_confirmation_at'] == '2025-10-02T17:45:00+00:00'
+    show = next(widget for widget in app.checkbox if widget.label == 'Диагностика: исторические уровни кандидатов')
+    show.uncheck().run()
     assert not app.exception
-    diagnostic = json.loads(app.get('vega_lite_chart')[0].proto.spec)
-    assert any('candidate_left' in row for layer in diagnostic['vconcat'][0]['layer']
-               for row in layer.get('data', {}).get('values', []))
-    diagnostic_rows = convert_arrow_bytes_to_pandas_df(app.get('vega_lite_chart')[0].proto.data.data)
-    pd.testing.assert_frame_equal(diagnostic_rows, finished_rows, check_exact=True)
+    hidden = json.loads(app.get('vega_lite_chart')[0].proto.spec)
+    assert candidate_levels(hidden) == []
+    hidden_rows = convert_arrow_bytes_to_pandas_df(app.get('vega_lite_chart')[0].proto.data.data)
+    pd.testing.assert_frame_equal(hidden_rows, confirmed_rows, check_exact=True)
     assert app.session_state['result'].cases == preserved
 
 
@@ -107,18 +105,59 @@ def test_continuous_example_preserves_history_and_marks_the_roll():
     assert not any('Прогрев:' in item.value for item in app.info)
 
 
+def test_chart_switch_keeps_v12_signals_close_frames_and_export_table():
+    app = AppTest.from_file(str(ROOT / 'streamlit_app.py'), default_timeout=60).run()
+    assert not app.exception
+    preserved = deepcopy(app.session_state['result'].cases)
+    run_id = app.session_state['result'].metadata['run_id']
+
+    def capture():
+        assert not app.exception
+        spec = json.loads(app.get('vega_lite_chart')[0].proto.spec)
+        boxes = [row for layer in spec['vconcat'][0]['layer']
+                 for row in layer.get('data', {}).get('values', []) if 'phase_low' in row]
+        table = next(table.value.copy() for table in app.dataframe
+                     if 'frame_known_at' in table.value.columns)
+        return spec, boxes, table
+
+    candles, candle_boxes, original_table = capture()
+    assert candle_boxes
+    assert any(item.proto.label == 'Скачать консолидации' for item in app.get('download_button'))
+    assert not any('отклонён' in item.value for item in app.subheader)
+    assert not any(widget.label.startswith('Границы рамки') for widget in app.radio)
+    next(widget for widget in app.radio if widget.label == 'Вид графика').set_value('Линия Close').run()
+    line, line_boxes, line_table = capture()
+    assert candle_boxes == line_boxes
+    pd.testing.assert_frame_equal(original_table, line_table, check_exact=True)
+    line_layers = line['vconcat'][0]['layer']
+    assert any(layer.get('mark', {}).get('type') == 'line'
+               and layer.get('encoding', {}).get('y', {}).get('field') == 'close' for layer in line_layers)
+    assert not any(layer.get('encoding', {}).get('y', {}).get('field') == 'low' for layer in line_layers)
+    next(widget for widget in app.select_slider if widget.label == 'Свечей на графике').set_value(80).run()
+    _, _, cropped_table = capture()
+    pd.testing.assert_frame_equal(original_table, cropped_table, check_exact=True)
+    next(widget for widget in app.checkbox if widget.label == 'Календарная ось').check().run()
+    calendar, _, calendar_table = capture()
+    assert any(layer.get('encoding', {}).get('x', {}).get('field') == 'available_at'
+               for layer in calendar['vconcat'][0]['layer']
+               if layer.get('mark', {}).get('type') == 'line')
+    pd.testing.assert_frame_equal(original_table, calendar_table, check_exact=True)
+    assert app.session_state['result'].cases == preserved
+    assert app.session_state['result'].metadata['run_id'] == run_id
+
+
 def test_deployment_replaces_old_session_results_and_preserves_instrument_selection():
     app = AppTest.from_file(str(ROOT / 'streamlit_app.py'), default_timeout=60).run()
     next(widget for widget in app.selectbox if widget.label.startswith('Инструмент')).select('MSFT_15min.csv').run()
     assert not app.exception
-    # A live process can keep a session object whose old class has no block API.
     app.session_state['result'] = object()
     app.session_state['_package_source_revision'] = 'previous-deployment'
     app.session_state['uploaded_input_sentinel'] = b'user-input-stays-in-session'
     app.run()
     assert not app.exception
     assert app.session_state['result'].metadata['product'] == 'MSFT'
-    assert hasattr(app.session_state['result'], 'export_blocks')
+    assert app.session_state['result'].metadata['version'] == '12.0.0'
+    assert not hasattr(app.session_state['result'], 'export_blocks')
     assert app.session_state['uploaded_input_sentinel'] == b'user-input-stays-in-session'
     assert app.session_state['_package_source_revision'] != 'previous-deployment'
     assert next(widget for widget in app.selectbox if widget.label.startswith('Инструмент')).value == 'MSFT_15min.csv'

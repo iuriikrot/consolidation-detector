@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "consolidation-detector"
-version = "12.1.0"
-description = "Complete OHLC consolidation blocks with explicit detection clocks and training exports"
+version = "12.0.0"
+description = "Causal OHLC consolidation detection with an explainable historical replay"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"

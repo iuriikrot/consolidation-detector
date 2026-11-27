@@ -1,265 +1,208 @@
 {
   "schema_version": 5,
-  "application_version": "12.1.0",
-  "base_profile": "v12",
-  "block_protocol_id": "consolidation-block-v12.1-fixed-witness-ohlc",
-  "assembler_source": "src/consolidation_detector/core/blocks.py",
-  "assembler_source_sha256": "7d2d3874df53d575198881442e7a9961769f9c994c15d4afaa80649b6cfadfcf",
-  "aapl_example": {
+  "application_version": "12.0.0",
+  "mathematical_profile": "v12",
+  "main_frame_price_basis": "close",
+  "real_examples": {
     "input": "examples/AAPL_15min.csv",
     "input_sha256": "38aa25949fb5c5dc8c598983a18158b9b1b353077b7a9e37a1a54c9f0d0ca20c",
     "calculation": "examples/results/AAPL_15min.json.gz",
-    "calculation_sha256": "fd28161ac651dee5fa85a0b204c4638cafdc8fc1efd92ce438a9b0c35e0d3736",
-    "base_profile": "12.0.0",
-    "base_calculation_sha256": "ed761ab5b49368fe399727d160bf13d3b2dddab70fc8f777a1aa7ff4fe15ed46",
-    "first_block": {
-      "id": "block-v12.1-36cad7ce8eea749a2fee6df9",
-      "block_id": "block-v12.1-36cad7ce8eea749a2fee6df9",
-      "case_id": "v12-6c54f8207dd24c39e2a2499a",
-      "contract": "AAPL",
-      "start_idx": 33,
-      "end_idx": 51,
-      "detected_idx": 42,
-      "updated_idx": 52,
-      "start_time": "2025-10-02T15:15:00+00:00",
-      "start_available_at": "2025-10-02T15:30:00+00:00",
-      "end_time": "2025-10-02T19:45:00+00:00",
-      "end_available_at": "2025-10-02T20:00:00+00:00",
-      "detected_at": "2025-10-02T17:45:00+00:00",
-      "updated_at": "2025-10-03T13:45:00+00:00",
-      "reference_low": 256.09,
-      "reference_high": 258.18,
-      "low": 256.09,
-      "high": 258.18,
-      "initial_lookback": 10,
-      "confirmed_closes": 8,
-      "bridge_closes": 2,
-      "formation_bars": 9,
-      "spans": [
-        {
-          "start_idx": 33,
-          "end_idx": 41,
-          "role": "formation"
-        },
-        {
-          "start_idx": 42,
-          "end_idx": 46,
-          "role": "confirmed"
-        },
-        {
-          "start_idx": 47,
-          "end_idx": 48,
-          "role": "bridge"
-        },
-        {
-          "start_idx": 49,
-          "end_idx": 51,
-          "role": "confirmed"
-        }
-      ],
-      "status": "accepted",
-      "completed": true,
-      "censored": false,
-      "end_known_at": "2025-10-03T13:45:00+00:00",
-      "end_reason": "range_breakout_both",
-      "censor_reason": null,
-      "censored_at": null,
-      "geometry": {
-        "n_bars": 19,
-        "has_motion": true,
-        "efficiency": 0.00604565680016302,
-        "edge_legs": 4,
-        "center_shift": 0.19540355977290197,
-        "drift_fraction": 0.011961722488054414,
-        "r_squared": 0.00501266277829038,
-        "normalized_slope": 0.08446630109540418,
-        "close_occupancy": 0.411483253588517,
-        "robust_occupancy": 0.34892822966506065,
-        "range_per_median_true_range": 4.269226840976399,
-        "variance_ratio_two": 1.2251167538927588
-      },
-      "geometry_valid_now": true,
-      "geometry_finalized": true,
-      "rejection_reasons": [],
-      "training_eligible": true,
-      "observed_bars": 19
-    },
+    "calculation_sha256": "c19a3c71a1bdc34d37c02708902b2accf4d19aaac0cca7ce027902e9db592c34",
+    "cutoff": "2025-10-02T18:45:00+00:00",
+    "candidate_known_at": "2025-10-02T17:30:00+00:00",
+    "first_confirmation_at": "2025-10-02T17:45:00+00:00",
+    "box_known_at": "2025-10-02T18:45:00+00:00",
+    "component_decision_idx": 41,
+    "component_lookback": 12,
+    "original_score": 0.5760308966024485,
+    "no_new_scoring_calls": true,
     "snapshots": [
       {
-        "name": "before_detection",
-        "asset": "assets/AAPL_block_before.svg",
-        "as_of": "2025-10-02T17:30:00+00:00",
-        "closed_bars": 42,
-        "visible_full_frames": 0,
-        "training_eligible_count": 0,
-        "blocks": []
-      },
-      {
-        "name": "detected",
-        "asset": "assets/AAPL_block_detected.svg",
-        "as_of": "2025-10-02T17:45:00+00:00",
+        "name": "first_confirmation",
+        "cutoff": "2025-10-02T17:45:00+00:00",
+        "asset": "assets/AAPL_first_confirmation.svg",
+        "chart_type": "candles",
+        "price_basis": "close",
+        "calculated_bars": 600,
+        "display_history_limit": null,
         "closed_bars": 43,
-        "visible_full_frames": 1,
-        "training_eligible_count": 0,
-        "blocks": [
-          {
-            "block_id": "block-v12.1-36cad7ce8eea749a2fee6df9",
-            "start_idx": 33,
-            "end_idx": 42,
-            "detected_idx": 42,
-            "updated_idx": 42,
-            "detected_at": "2025-10-02T17:45:00+00:00",
-            "end_known_at": null,
-            "status": "active",
-            "censored": true,
-            "censor_reason": "right_edge",
-            "low": 256.09,
-            "high": 258.18,
-            "formation_bars": 9,
-            "confirmed_closes": 1,
-            "bridge_closes": 0,
-            "training_eligible": false
-          }
-        ]
+        "historical_candidate_diagnostics": false,
+        "confirmed_closes": 1,
+        "green_frames": 0,
+        "frames": [],
+        "consolidation_csv_rows": 0,
+        "consolidation_csv_sha256": "954c8dd9f29f52bcafbfda4f13be9b6eed079ce2dae2adfdc36de02c93aecffb"
       },
       {
-        "name": "bridge",
-        "asset": "assets/AAPL_block_bridge.svg",
-        "as_of": "2025-10-02T19:15:00+00:00",
-        "closed_bars": 49,
-        "visible_full_frames": 1,
-        "training_eligible_count": 0,
-        "blocks": [
+        "name": "green_frame",
+        "cutoff": "2025-10-02T18:45:00+00:00",
+        "asset": "assets/AAPL_green_confirmation.svg",
+        "chart_type": "candles",
+        "price_basis": "close",
+        "calculated_bars": 600,
+        "display_history_limit": null,
+        "closed_bars": 47,
+        "historical_candidate_diagnostics": false,
+        "confirmed_closes": 5,
+        "green_frames": 1,
+        "frames": [
           {
-            "block_id": "block-v12.1-36cad7ce8eea749a2fee6df9",
-            "start_idx": 33,
-            "end_idx": 48,
-            "detected_idx": 42,
-            "updated_idx": 48,
-            "detected_at": "2025-10-02T17:45:00+00:00",
-            "end_known_at": null,
-            "status": "active",
-            "censored": true,
-            "censor_reason": "right_edge",
-            "low": 256.09,
-            "high": 258.18,
-            "formation_bars": 9,
+            "contract": "AAPL",
+            "source_start_idx": 42,
+            "source_end_idx": 46,
+            "phase_known_at": "2025-10-02T17:45:00+00:00",
+            "box_known_at": "2025-10-02T18:45:00+00:00",
+            "ended_known_at": null,
             "confirmed_closes": 5,
-            "bridge_closes": 2,
-            "training_eligible": false
+            "price_basis": "close",
+            "close_low": 257.12,
+            "close_high": 257.98,
+            "ohlc_low": 257.03,
+            "ohlc_high": 258.169,
+            "completed": false,
+            "censored": true,
+            "censor_reason": "active_right_edge"
           }
-        ]
+        ],
+        "consolidation_csv_rows": 1,
+        "consolidation_csv_sha256": "d1921f1ce5b065745e82763a68acee6e80e0cb04b9b72c2df74e0a2f9217d411"
       },
       {
-        "name": "completed",
-        "asset": "assets/AAPL_block_completed.svg",
-        "as_of": "2025-10-03T13:45:00+00:00",
-        "closed_bars": 53,
-        "visible_full_frames": 1,
-        "training_eligible_count": 1,
-        "blocks": [
+        "name": "same_prefix_candles",
+        "cutoff": "2025-10-03T14:00:00+00:00",
+        "asset": "assets/AAPL_close_frames_candles.svg",
+        "chart_type": "candles",
+        "price_basis": "close",
+        "calculated_bars": 600,
+        "display_history_limit": 30,
+        "closed_bars": 30,
+        "historical_candidate_diagnostics": false,
+        "confirmed_closes": 10,
+        "green_frames": 2,
+        "frames": [
           {
-            "block_id": "block-v12.1-36cad7ce8eea749a2fee6df9",
-            "start_idx": 33,
-            "end_idx": 51,
-            "detected_idx": 42,
-            "updated_idx": 52,
-            "detected_at": "2025-10-02T17:45:00+00:00",
-            "end_known_at": "2025-10-03T13:45:00+00:00",
-            "status": "accepted",
+            "contract": "AAPL",
+            "source_start_idx": 42,
+            "source_end_idx": 46,
+            "phase_known_at": "2025-10-02T17:45:00+00:00",
+            "box_known_at": "2025-10-02T18:45:00+00:00",
+            "ended_known_at": "2025-10-02T19:00:00+00:00",
+            "confirmed_closes": 5,
+            "price_basis": "close",
+            "close_low": 257.12,
+            "close_high": 257.98,
+            "ohlc_low": 257.03,
+            "ohlc_high": 258.169,
+            "completed": true,
             "censored": false,
-            "censor_reason": null,
-            "low": 256.09,
-            "high": 258.18,
-            "formation_bars": 9,
-            "confirmed_closes": 8,
-            "bridge_closes": 2,
-            "training_eligible": true
+            "censor_reason": null
+          },
+          {
+            "contract": "AAPL",
+            "source_start_idx": 49,
+            "source_end_idx": 53,
+            "phase_known_at": "2025-10-02T19:30:00+00:00",
+            "box_known_at": "2025-10-03T14:00:00+00:00",
+            "ended_known_at": null,
+            "confirmed_closes": 5,
+            "price_basis": "close",
+            "close_low": 257.14,
+            "close_high": 258.0516,
+            "ohlc_low": 253.95,
+            "ohlc_high": 259.05,
+            "completed": false,
+            "censored": true,
+            "censor_reason": "active_right_edge"
           }
-        ]
+        ],
+        "consolidation_csv_rows": 2,
+        "consolidation_csv_sha256": "1992d72eb73f6d8d6f9623897c20248847f31c75df3b811593a6192bada75b5f"
+      },
+      {
+        "name": "same_prefix_line",
+        "cutoff": "2025-10-03T14:00:00+00:00",
+        "asset": "assets/AAPL_close_frames_line.svg",
+        "chart_type": "line",
+        "price_basis": "close",
+        "calculated_bars": 600,
+        "display_history_limit": 30,
+        "closed_bars": 30,
+        "historical_candidate_diagnostics": false,
+        "confirmed_closes": 10,
+        "green_frames": 2,
+        "frames": [
+          {
+            "contract": "AAPL",
+            "source_start_idx": 42,
+            "source_end_idx": 46,
+            "phase_known_at": "2025-10-02T17:45:00+00:00",
+            "box_known_at": "2025-10-02T18:45:00+00:00",
+            "ended_known_at": "2025-10-02T19:00:00+00:00",
+            "confirmed_closes": 5,
+            "price_basis": "close",
+            "close_low": 257.12,
+            "close_high": 257.98,
+            "ohlc_low": 257.03,
+            "ohlc_high": 258.169,
+            "completed": true,
+            "censored": false,
+            "censor_reason": null
+          },
+          {
+            "contract": "AAPL",
+            "source_start_idx": 49,
+            "source_end_idx": 53,
+            "phase_known_at": "2025-10-02T19:30:00+00:00",
+            "box_known_at": "2025-10-03T14:00:00+00:00",
+            "ended_known_at": null,
+            "confirmed_closes": 5,
+            "price_basis": "close",
+            "close_low": 257.14,
+            "close_high": 258.0516,
+            "ohlc_low": 253.95,
+            "ohlc_high": 259.05,
+            "completed": false,
+            "censored": true,
+            "censor_reason": "active_right_edge"
+          }
+        ],
+        "consolidation_csv_rows": 2,
+        "consolidation_csv_sha256": "1992d72eb73f6d8d6f9623897c20248847f31c75df3b811593a6192bada75b5f"
       }
     ],
-    "component_example": {
-      "decision_idx": 41,
-      "lookback": 12,
-      "original_score": 0.5760308966024485
-    }
+    "historical_candidate_diagnostics": false,
+    "paired_price_views_identical_frames_and_csv": true,
+    "supplied_ohlc_unchanged": true,
+    "frame_crossing_adds_stop_rule": false
   },
   "continuous_roll_example": {
     "input": "examples/ES_continuous_roll_15min.csv",
     "input_sha256": "d50f5c5ed1867c2e2b5389c7e896dcdf5fb7e891703ba8286bd54e912bcd3aee",
     "calculation": "examples/results/ES_continuous_roll_15min.json.gz",
-    "calculation_sha256": "007c70e70da0438c52831670107bc78e7d5fc5a21b6a3a605d3f0ca9e1caf3c3",
-    "base_profile": "12.0.0",
-    "base_calculation_sha256": "ed761ab5b49368fe399727d160bf13d3b2dddab70fc8f777a1aa7ff4fe15ed46",
+    "calculation_sha256": "52215576280641421e3b717c909129acae8208c7255f6afc6fe1bbfa1a20790b",
     "asset": "assets/ES_continuous_roll.svg",
     "price_mode": "continuous",
-    "as_of": "2025-09-16T18:00:00+00:00",
+    "chart_type": "line",
+    "price_basis": "close",
+    "historical_candidate_diagnostics": false,
+    "cutoff": "2025-09-16T18:00:00+00:00",
     "calculated_bars": 600,
     "displayed_bars": 120,
     "contract_roll_index": 520,
-    "blocks_cross_roll": false
+    "preceding_closed_bars_at_roll": 520,
+    "first_new_bar_start": "2025-09-15T22:00:00+00:00",
+    "first_new_available_at": "2025-09-15T22:15:00+00:00",
+    "scored_lookbacks_at_roll": [
+      8,
+      12,
+      20,
+      32,
+      50
+    ],
+    "phase_frames_or_close_line_cross_roll": false,
+    "green_frames": 2,
+    "no_new_scoring_calls": true
   },
-  "example_block_counts": [
-    {
-      "input": "AAPL_15min.csv",
-      "blocks": 16,
-      "training_eligible": 13,
-      "statuses": {
-        "accepted": 13,
-        "rejected": 3,
-        "active": 0,
-        "censored": 0
-      }
-    },
-    {
-      "input": "ESZ5_15min.csv",
-      "blocks": 11,
-      "training_eligible": 9,
-      "statuses": {
-        "accepted": 9,
-        "rejected": 2,
-        "active": 0,
-        "censored": 0
-      }
-    },
-    {
-      "input": "ES_continuous_roll_15min.csv",
-      "blocks": 14,
-      "training_eligible": 9,
-      "statuses": {
-        "accepted": 9,
-        "rejected": 4,
-        "active": 0,
-        "censored": 1
-      }
-    },
-    {
-      "input": "MSFT_15min.csv",
-      "blocks": 18,
-      "training_eligible": 13,
-      "statuses": {
-        "accepted": 13,
-        "rejected": 4,
-        "active": 1,
-        "censored": 0
-      }
-    },
-    {
-      "input": "NQZ5_15min.csv",
-      "blocks": 17,
-      "training_eligible": 13,
-      "statuses": {
-        "accepted": 13,
-        "rejected": 4,
-        "active": 0,
-        "censored": 0
-      }
-    }
-  ],
-  "new_original_cdf_calls": 0,
-  "raw_candidate_levels_visible": false,
-  "old_green_phase_frames_visible": false,
   "synthetic": [
     "assets/geometry_metric.svg",
     "assets/recognition_clocks.svg",

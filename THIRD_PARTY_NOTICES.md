@@ -15,4 +15,4 @@ The runtime subset retains the upstream constants and complete class bodies of `
 The fixed equal component weights, closed-prefix input adapter, bounded pure calculation caches, five-window score ledger, raw candidate lifecycle, current-range geometry, sequential confirmation, direction vetoes, phase clocks and final display are project integration choices. They are not presented as inventions of the upstream author, nor as a newly trained model.
 
 
-Version 12.1 adds the project's deterministic full-block assembler over the retained v12 states. It fixes the initial confirmed-witness OHLC range, ends a block on the first candle whose high/low leaves that range, and applies the existing repeated-motion gate to the completed block. This integration is not part of the original tg12 formula and does not modify the vendored class bodies.
+The candle/Close-line switch, Close-only phase frame and observation CSV are presentation/export adapters over the same v12 states. They retain the supplied OHLC values and do not introduce a new scoring or stopping rule.

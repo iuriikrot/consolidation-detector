@@ -46,13 +46,36 @@ class ObservationSummaryTests(unittest.TestCase):
         self.assertEqual(cropped["phase_age"], 7)
         self.assertEqual(cropped["phase_range"], {
             "low": 95., "high": 110., "lookback": 8,
-            "known_at": case["bars"][42]["available_at"]})
-        self.assertEqual(cropped["current_range"], {"low": 96., "high": 109., "lookback": 12})
+            "known_at": case["bars"][42]["available_at"], "price_basis": "ohlc"})
+        self.assertEqual(cropped["current_range"], {"low": 96., "high": 109., "lookback": 12, "price_basis": "ohlc"})
         self.assertEqual(cropped["confirmed_envelope"], {
-            "low": 98., "high": 104., "confirmed_closes": 7})
+            "low": 100.2, "high": 100.2, "confirmed_closes": 7, "price_basis": "close"})
+        self.assertEqual(cropped["confirmed_ohlc_envelope"], {
+            "low": 98., "high": 104., "confirmed_closes": 7, "price_basis": "ohlc"})
+        self.assertEqual(cropped["display_price_basis"], "close")
         self.assertEqual(cropped["raw_anchor"], {
             "low": 90., "high": 120., "lookback": 20,
-            "known_at": case["bars"][40]["available_at"]})
+            "known_at": case["bars"][40]["available_at"], "price_basis": "ohlc"})
+
+    def test_close_display_is_distinct_from_unchanged_ohlc_witness_and_raw_anchor(self):
+        case = fixture(length=12)
+        for index, value in enumerate((100.05, 100.15, 100.4, 100.1, 100.3, 100.25), 42):
+            case["bars"][index]["close"] = value
+        case["bars"][42].update(low=1., high=300.)
+        original = deepcopy(case)
+        result, _, _ = observe(case, 47, history_limit=2)
+        self.assertEqual((result["confirmed_envelope"]["low"], result["confirmed_envelope"]["high"]),
+                         (100.05, 100.4))
+        self.assertEqual(result["confirmed_envelope"]["price_basis"], "close")
+        self.assertEqual((result["confirmed_ohlc_envelope"]["low"], result["confirmed_ohlc_envelope"]["high"]),
+                         (1., 300.))
+        for field in ("phase_range", "current_range", "raw_anchor", "confirmed_ohlc_envelope"):
+            self.assertEqual(result[field]["price_basis"], "ohlc")
+        self.assertEqual((result["raw_anchor"]["low"], result["raw_anchor"]["high"]), (90., 120.))
+        self.assertEqual(result["phase_known_at"], case["bars"][42]["available_at"])
+        self.assertEqual(result["box_known_at"], case["bars"][46]["available_at"])
+        self.assertEqual(result["phase_age"], 6)
+        self.assertEqual(case, original)
 
     def test_new_phase_within_old_episode_keeps_its_own_clock(self):
         case = fixture(length=3)
@@ -90,6 +113,7 @@ class ObservationSummaryTests(unittest.TestCase):
                 result = observation_summary(view, changed)
                 self.assertIsNone(result["box_known_at"])
                 self.assertIsNone(result["confirmed_envelope"])
+                self.assertIsNone(result["confirmed_ohlc_envelope"])
         changed = deepcopy(traffic)
         changed["rows"][-1]["case_id"] = "other-case"
         result = observation_summary(view, changed)
@@ -117,7 +141,7 @@ class ObservationSummaryTests(unittest.TestCase):
         self.assertEqual(result["local_direction_lookback"], 8)
         self.assertEqual(result["first_confirmation_at"], case["bars"][42]["available_at"])
         for field in ("phase_id", "phase_known_at", "box_known_at", "phase_age",
-                      "maturity_stage", "phase_range", "confirmed_envelope"):
+                      "maturity_stage", "phase_range", "confirmed_envelope", "confirmed_ohlc_envelope"):
             self.assertIsNone(result[field], field)
 
     def test_warmup_and_unavailable_do_not_publish_market_conclusions(self):
@@ -131,7 +155,7 @@ class ObservationSummaryTests(unittest.TestCase):
                 self.assertFalse(result["has_market_observation"])
                 for key in ("local_direction", "local_direction_lookback", "scale_conflict",
                             "broad_range_supported", "phase_range", "current_range",
-                            "confirmed_envelope", "raw_anchor", "phase_known_at", "box_known_at"):
+                            "confirmed_envelope", "confirmed_ohlc_envelope", "raw_anchor", "phase_known_at", "box_known_at"):
                     self.assertIsNone(result[key], key)
 
     def test_unpublished_facts_stay_unknown_and_inputs_are_not_mutated(self):

@@ -129,9 +129,55 @@ def _retain_inline(chart_node, spec_node):
                 _retain_inline(child, child_spec)
 
 
+def _validate_chart_type(chart_type):
+    if not isinstance(chart_type, str) or chart_type not in ("candles", "line"):
+        raise ValueError("chart_type must be 'candles' or 'line'.")
+
+
+def _close_segments(view):
+    """Never draw a price connection across an unobserved interval or boundary."""
+    segments, number, previous = [], 0, None
+    previous_coverage = None
+    for bar, coverage in zip(view["bars"], view["coverage"]):
+        if previous is not None:
+            changed = (bar.get("case_id") != previous.get("case_id")
+                       or bar.get("contract", "") != previous.get("contract", "")
+                       or bar.get("source_index", bar["index"]) != previous.get("source_index", previous["index"]) + 1
+                       or pd.Timestamp(bar["time"]) > pd.Timestamp(previous["available_at"])
+                       or coverage == "not_calculated" or previous_coverage == "not_calculated")
+            if changed:
+                number += 1
+        segments.append(number)
+        previous, previous_coverage = bar, coverage
+    return segments
+
+
+def _anchor_states(view):
+    anchors = {}
+    for bar, state in zip(view["bars"], view["states"]):
+        if (state["episode_id"] is not None
+                and state.get("anchor_contract", bar.get("contract", "")) == bar.get("contract", "")):
+            anchors.setdefault((state.get("case_id"), state["episode_id"]), state)
+    return list(anchors.values())
+
+
+def _line_domain(view, traffic, *, show_candidates=False, candidates=None):
+    values = [bar["close"] for bar in view["bars"]]
+    values.extend(box[key] for box in _green_boxes(view, traffic) for key in ("low", "high"))
+    if show_candidates:
+        values.extend(state[key] for state in _anchor_states(view) for key in ("anchor_low", "anchor_high"))
+    if candidates is not None:
+        values.extend(box[key] for box in _candidate_frames(view, candidates) for key in ("low", "high"))
+        values.extend(item["marker_price"] for item in _candidate_markers(view, candidates))
+    low, high = min(values), max(values)
+    padding = max((high - low) * .06, abs(high) * .0001, .00001)
+    return low - padding, high + padding
+
+
 def interactive_traffic_chart(view, traffic, *, show_candidates=False, calendar_axis=False,
-                              candidates=None, phase_frames=True):
+                              candidates=None, chart_type="candles"):
     """Decorate unchanged candles with maturity and already-published candidates."""
+    _validate_chart_type(chart_type)
     maturity = _rows(view, traffic)
     original = interactive_chart if calendar_axis else interactive_trading_chart
     spec = original(view, show_candidates=show_candidates).to_dict()
@@ -166,6 +212,22 @@ def interactive_traffic_chart(view, traffic, *, show_candidates=False, calendar_
         if "data" not in layer:
             layer["encoding"].setdefault("tooltip", []).extend(deepcopy(extra_tooltip))
     spec["vconcat"][1]["encoding"]["tooltip"].extend(deepcopy(extra_tooltip))
+    if chart_type == "line":
+        for position, (row, segment) in enumerate(zip(rows, _close_segments(view))):
+            row.update(close_segment=segment, close_order=position)
+        first_price = next(i for i, layer in enumerate(layers)
+                           if layer.get("encoding", {}).get("y", {}).get("field") == "low")
+        layers[:] = [layer for layer in layers
+                     if layer.get("encoding", {}).get("y", {}).get("field") not in ("low", "body_low")]
+        line_encoding = deepcopy(wick_encoding)
+        line_encoding.pop("y2", None)
+        line_encoding["y"]["field"] = "close"
+        line_encoding["color"] = {"value": "#334155"}
+        line_encoding["detail"] = {"field": "close_segment", "type": "nominal"}
+        line_encoding["order"] = {"field": "close_order", "type": "quantitative"}
+        layers.insert(first_price, {"mark": {"type": "line", "interpolate": "linear", "clip": True,
+                                            "strokeWidth": 1.4, "point": {"filled": True, "size": 12}},
+                                    "encoding": line_encoding})
 
     positions = {bar["index"]: index for index, bar in enumerate(view["bars"])}
     clocks = [pd.Timestamp(bar["available_at"]) for bar in view["bars"]]
@@ -176,14 +238,14 @@ def interactive_traffic_chart(view, traffic, *, show_candidates=False, calendar_
         half_step = pd.Timedelta(float(min(value for value in durations if value > 0) * .46), unit="s")
     box_rows = []
     clock_rows = []
-    phase_boxes = _green_boxes(view, traffic) if phase_frames else []
     positions_by_clock = {str(bar["available_at"]): position for position, bar in enumerate(view["bars"])}
-    for box in phase_boxes:
+    for box in _green_boxes(view, traffic):
         start, end = positions[box["start_idx"]], positions[box["end_idx"]]
         box_rows.append({
             "box_left": (clocks[start] - half_step).isoformat() if calendar_axis else start - .46,
             "box_right": (clocks[end] + half_step).isoformat() if calendar_axis else end + .46,
             "phase_low": box["low"], "phase_high": box["high"], "box_color": box["color"],
+            "ohlc_low": box.get("ohlc_low"), "ohlc_high": box.get("ohlc_high"),
             "completed": box["completed"], "confirmed_closes": box["confirmed_closes"],
             "phase_id": box.get("phase_id"),
             "phase_start_utc": str(box["true_start_available_at"]),
@@ -213,7 +275,7 @@ def interactive_traffic_chart(view, traffic, *, show_candidates=False, calendar_
         # Keep the pre-existing price domain; clipping alone would still let
         # an old anchor widen Vega-Lite's shared quantitative scale.
         prices = [bar[key] for bar in view["bars"] for key in ("low", "high")]
-        prices.extend(box[key] for box in phase_boxes for key in ("low", "high"))
+        prices.extend(box[key] for box in _green_boxes(view, traffic) for key in ("low", "high"))
         lower, upper = min(prices), max(prices)
         padding = max((upper - lower) * .06, abs(upper) * .0001, .00001)
         candidate_y = {**deepcopy(wick_encoding["y"]),
@@ -299,7 +361,18 @@ def interactive_traffic_chart(view, traffic, *, show_candidates=False, calendar_
                 ("ended_known_at", "nominal", "Завершение стало известно UTC"),
                 ("clipped_left_label", "nominal", "Начало за левым краем"),
                 ("visible_confirmed_closes", "quantitative", "Видимых подтверждений"),
-                ("confirmed_closes", "quantitative", "Подтверждённых закрытий"))]}})
+                ("confirmed_closes", "quantitative", "Подтверждённых закрытий"),
+                ("phase_low", "quantitative", "Минимум Close рамки"),
+                ("phase_high", "quantitative", "Максимум Close рамки"),
+                ("ohlc_low", "quantitative", "Минимум Low подтверждённых свечей"),
+                ("ohlc_high", "quantitative", "Максимум High подтверждённых свечей"))]}})
+    if chart_type == "line":
+        domain = list(_line_domain(view, traffic, show_candidates=show_candidates, candidates=candidates))
+        title = "Скорректированная цена Close" if view.get("price_mode") == "continuous" else "Цена закрытия Close"
+        for layer in layers:
+            y = layer.get("encoding", {}).get("y")
+            if isinstance(y, dict) and y.get("type") == "quantitative":
+                y.update(scale={"zero": False, "nice": False, "domain": domain}, title=title)
     chart = alt.VConcatChart.from_dict(spec)
     _retain_inline(chart, spec)
     return chart
@@ -314,8 +387,38 @@ def _svg(root):
     return ET.tostring(root, encoding="unicode")
 
 
-def render_traffic_chart(view, traffic, *, show_candidates=False, candidates=None, phase_frames=True):
+def _svg_close_series(root, view, y, step, precision):
+    first = next((i for i, node in enumerate(root) if node.get("class") == "candle"), len(root))
+    for node in list(root):
+        if node.get("class") == "candle":
+            root.remove(node)
+    clip = _plot_clip(root)
+    runs = {}
+    for position, (bar, segment) in enumerate(zip(view["bars"], _close_segments(view))):
+        runs.setdefault(segment, []).append((position, bar))
+    for offset, (segment, members) in enumerate(runs.items()):
+        group = ET.Element(_tag("g"), {"class": "close-segment", "data-segment": str(segment),
+                                      "clip-path": clip})
+        if len(members) > 1:
+            points = " ".join(f"{90 + (position + .5) * step:.2f},{y(bar['close']):.2f}"
+                              for position, bar in members)
+            ET.SubElement(group, _tag("polyline"), {"points": points, "fill": "none",
+                "stroke": "#334155", "stroke-width": "1.4", "stroke-linejoin": "miter"})
+        for position, bar in members:
+            point = ET.SubElement(group, _tag("g"), {
+                "class": "close-point", "data-index": str(bar["index"]),
+                "data-known-at": str(bar["available_at"]), "data-close": str(bar["close"])})
+            ET.SubElement(point, _tag("title")).text = (
+                f"{bar.get('contract', '')} | Закрытие UTC: {bar['available_at']} | Close {bar['close']:.{precision}f}")
+            ET.SubElement(point, _tag("circle"), {
+                "cx": f"{90 + (position + .5) * step:.2f}", "cy": f"{y(bar['close']):.2f}",
+                "r": "1.6", "fill": "#334155"})
+        root.insert(first + offset, group)
+
+
+def render_traffic_chart(view, traffic, *, show_candidates=False, candidates=None, chart_type="candles"):
     """Dense-axis SVG with causal candidates and per-close maturity colours."""
+    _validate_chart_type(chart_type)
     maturity = _rows(view, traffic)
     precision = price_precision(view)
     root = ET.fromstring(render_product_chart(view, show_candidates=show_candidates))
@@ -340,14 +443,27 @@ def render_traffic_chart(view, traffic, *, show_candidates=False, candidates=Non
     low, high = min(bar["low"] for bar in view["bars"]), max(bar["high"] for bar in view["bars"])
     padding = max((high - low) * .06, abs(high) * .0001, .00001)
     low, high = low - padding, high + padding
+    if chart_type == "line":
+        low, high = _line_domain(view, traffic, show_candidates=show_candidates, candidates=candidates)
     y = lambda price: 412 - (price - low) / (high - low) * 382
+    if chart_type == "line":
+        _svg_close_series(root, view, y, step, precision)
+        labels = [node for node in root.findall(_tag("text"))
+                  if node.get("x") == "82" and node.get("text-anchor") == "end"]
+        for level, label in enumerate(labels):
+            label.text = f"{low + (high - low) * level / 4:.{precision}f}"
+        if show_candidates:
+            anchors = [node for node in root.findall(_tag("g")) if node.get("class") == "raw-anchor"]
+            for group, state in zip(anchors, _anchor_states(view)):
+                rectangle = group.find(_tag("rect"))
+                rectangle.set("y", f"{y(state['anchor_high']):.2f}")
+                rectangle.set("height", f"{max(y(state['anchor_low']) - y(state['anchor_high']), .5):.2f}")
     candidate_frames = _candidate_frames(view, candidates)
     candidate_markers = _candidate_markers(view, candidates)
-    phase_boxes = _green_boxes(view, traffic) if phase_frames else []
-    if phase_boxes or candidate_frames or candidate_markers:
+    if _green_boxes(view, traffic) or candidate_frames or candidate_markers:
         _plot_clip(root)
     candidate_insert_at = next((index for index, child in enumerate(root)
-                                if child.attrib.get("class") == "candle"), len(root))
+                                if child.attrib.get("class") in ("candle", "close-segment")), len(root))
     for box in candidate_frames:
         left, right = position_by_index[box["start_idx"]], position_by_index[box["end_idx"]]
         group = ET.Element(_tag("g"), {"class": "traffic-candidate-levels",
@@ -377,7 +493,7 @@ def render_traffic_chart(view, traffic, *, show_candidates=False, candidates=Non
                           "stroke": "white", "stroke-width": ".8"})
         root.insert(candidate_insert_at, group)
         candidate_insert_at += 1
-    for box in phase_boxes:
+    for box in _green_boxes(view, traffic):
         left, right = position_by_index[box["start_idx"]], position_by_index[box["end_idx"]]
         group = ET.SubElement(root, _tag("g"), {"class": "traffic-phase-frame",
                             "data-start-idx": str(box["start_idx"]), "data-end-idx": str(box["end_idx"]),
@@ -389,6 +505,7 @@ def render_traffic_chart(view, traffic, *, show_candidates=False, candidates=Non
             f"Начало за левым краем: {'да' if box['clipped_left'] else 'нет'} | "
             f"Видимых подтверждений: {box['visible_confirmed_closes']} | "
             f"Подтверждённых закрытий: {box['confirmed_closes']} | "
+            f"Рамка Close: {box['low']:.{precision}f} — {box['high']:.{precision}f} | "
             + (f"Завершение стало известно: {box['ended_known_at']}" if box["completed"] else _box_status(box)))
         rectangle = {"x": f"{90 + left * step:.2f}", "y": f"{y(box['high']):.2f}",
                      "width": f"{(right - left + 1) * step:.2f}",
@@ -412,9 +529,13 @@ def render_traffic_chart(view, traffic, *, show_candidates=False, candidates=Non
                 "fill": "#0f766e", "stroke": "white", "stroke-width": "1"})
     for child in root.findall(_tag("text")):
         if child.attrib.get("y") == "464":
-            price_label = "скорректированные OHLC" if view.get("price_mode") == "continuous" else "исходные цены OHLC"
+            if chart_type == "line":
+                price_label = "линия скорректированных Close" if view.get("price_mode") == "continuous" else "линия цен закрытия Close"
+            else:
+                price_label = "скорректированные OHLC" if view.get("price_mode") == "continuous" else "исходные цены OHLC"
             child.text = f"UTC · {price_label} · красный → жёлтый → зелёный: длительность подтверждения"
-    price_label = "Скорректированные OHLC" if view.get("price_mode") == "continuous" else "Исходные OHLC"
+    price_label = ("Линия Close" if chart_type == "line" else
+                   "Скорректированные OHLC" if view.get("price_mode") == "continuous" else "Исходные OHLC")
     root.set("aria-label", f"{price_label}, светофор длительности подтверждений и рамки зелёных фаз")
     return _svg(root)
 
