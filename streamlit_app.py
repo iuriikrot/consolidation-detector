@@ -31,6 +31,106 @@ LABELS = {"inactive": "Нет активного кандидата", "forming":
           "consolidating": "Консолидация подтверждается", "directional_inside": "Направленное движение",
           "uncertain": "Текущее состояние неясно", "ended": "Наблюдение завершено"}
 
+PAGE_STYLE = """
+<style>
+/* Style only named containers; other widgets keep their native layout. */
+.st-key-page_sections [role="tablist"] {
+    gap: 0.75rem;
+    padding: 0.2rem 0.15rem 0.6rem;
+}
+.st-key-page_sections [role="tab"] {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 3.5rem;
+    height: auto;
+    padding: 0.75rem 1rem;
+    border: 2px solid #cbd5e1;
+    border-radius: 0.75rem;
+    background: #f8fafc;
+    color: #334155;
+    font-size: 1.125rem;
+    font-weight: 700;
+}
+.st-key-page_sections [role="tab"] p {
+    font-size: inherit;
+    font-weight: inherit;
+}
+.st-key-page_sections [role="tab"]:hover {
+    background: #e2e8f0;
+}
+.st-key-page_sections [role="tab"][aria-selected="true"] {
+    background: #0f766e;
+    border-color: #0f766e;
+    color: white;
+}
+.st-key-page_sections [role="tab"]:focus-visible {
+    outline: 3px solid #2563eb;
+    outline-offset: 2px;
+}
+@media (max-width: 640px) {
+    .st-key-page_sections [role="tablist"] { gap: 0.5rem; }
+    .st-key-page_sections [role="tab"] {
+        padding: 0.75rem 0.4rem;
+        font-size: 1rem;
+    }
+    .st-key-chart_metrics [data-testid="stHorizontalBlock"] {
+        flex-wrap: nowrap;
+        gap: 0.5rem;
+    }
+    .st-key-chart_metrics [data-testid="stColumn"] {
+        min-width: 0 !important;
+        flex: 1 1 0 !important;
+    }
+    .st-key-chart_metrics [data-testid="stMetricLabel"] p {
+        font-size: 0.8125rem;
+        line-height: 1.3;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    .st-key-chart_metrics [data-testid="stMetricValue"] {
+        font-size: 1.5rem;
+    }
+}
+@media (max-height: 500px) {
+    /* Keep every instrument reachable in a short landscape dropdown. */
+    [data-testid="stSelectboxVirtualDropdown"] [role="listbox"] {
+        max-height: min(14rem, 40vh);
+        max-height: min(14rem, 40dvh);
+        overflow-y: auto;
+    }
+}
+</style>
+"""
+
+TOOLTIP_STYLE = """
+<style>
+/* Vega mounts its tooltip on body, outside the chart's Streamlit container. */
+@media (max-width: 640px), (pointer: coarse) {
+    #vg-tooltip-element {
+        position: fixed;
+        left: 50% !important;
+        right: auto !important;
+        top: auto !important;
+        bottom: 12px !important;
+        transform: translateX(-50%);
+        width: min(22rem, calc(100vw - 24px));
+        box-sizing: border-box;
+        max-height: min(40vh, 17rem);
+        overflow: auto;
+        pointer-events: auto;
+        font-size: 12px;
+        line-height: 1.35;
+    }
+    #vg-tooltip-element table { width: 100%; table-layout: fixed; }
+    #vg-tooltip-element td {
+        white-space: normal;
+        overflow-wrap: anywhere;
+        padding: 3px 4px;
+    }
+}
+</style>
+"""
+
 
 @st.cache_resource
 def calculation_lock():
@@ -146,10 +246,17 @@ def draw_result(result):
         confirmed_label = (pd.Timestamp(confirmation).strftime("%d.%m.%Y %H:%M:%S") + " UTC"
                            if confirmation is not None else "пока нет")
         st.caption(f"Кандидат опубликован: {published} UTC · Первое подтверждение: {confirmed_label}")
-    cols = st.columns(3)
-    cols[0].metric("Подтверждений подряд", observation["phase_age"] or "—")
-    cols[1].metric("Текущее окно", current.get("current_lookback") or "—")
-    cols[2].metric("Подтверждено на графике", sum(s["state"] == "consolidating" for s in view["states"]))
+    with st.container(key="chart_metrics"):
+        cols = st.columns(3)
+        cols[0].metric("Подтверждений подряд", observation["phase_age"] or "—")
+        cols[1].metric("Текущее окно", current.get("current_lookback") or "—")
+        cols[2].metric("Подтверждено на графике", sum(s["state"] == "consolidating" for s in view["states"]))
+    show_tooltips = st.toggle("Подсказки", value=True, key="chart_tooltips",
+        help="Выключите, чтобы убрать всплывающую подсказку, в том числе после касания на телефоне.")
+    # Keep both the Vega spec and element positions stable across visibility changes.
+    st.html(TOOLTIP_STYLE + ("" if show_tooltips else
+        '<style>#vg-tooltip-element { display: none !important; visibility: hidden !important; }</style>'))
+    st.caption("Подсказку можно убрать переключателем «Подсказки». Полные сведения — в таблице консолидаций ниже.")
     st.altair_chart(interactive_traffic_chart(view, traffic, calendar_axis=calendar_axis,
                                              chart_type=chart_type), width="stretch")
     st.caption("Красный → жёлтый → зелёный показывают длительность подтверждения. Ранние цвета сохраняются. "
@@ -238,11 +345,14 @@ def draw_result(result):
 def main():
     reset_derived_session(st.session_state, PACKAGE_SOURCE_REVISION)
     st.set_page_config(page_title="Consolidation Detector", page_icon="▤", layout="wide")
+    st.html(PAGE_STYLE)
     st.title("Consolidation Detector")
     st.caption("Исследовательский определитель консолидаций по закрытым OHLC-свечам")
     st.markdown("Исходная модель: [tg12/cdf](https://github.com/tg12/cdf), MIT. "
                 "Здесь используется её закреплённая реализация и фиксированные правила причинного подтверждения.")
-    chart_tab, help_tab = st.tabs(["График", "Как это работает"])
+    st.markdown("**График** — данные и сигналы. **Руководство** — объяснения, схемы и примеры.")
+    chart_tab, help_tab = st.tabs(
+        [":material/candlestick_chart: График", ":material/menu_book: Руководство"], key="page_sections")
     with help_tab:
         st.markdown("Руководство описывает данные, восемь компонентов оценки, прогрев, геометрию и точный момент распознавания.")
         guide = ROOT / "docs" / "guide.html"

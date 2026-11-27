@@ -148,6 +148,8 @@ def test_continuous_example_preserves_history_and_marks_the_roll():
 def test_chart_switch_keeps_v12_signals_close_frames_and_export_table():
     app = AppTest.from_file(str(ROOT / 'streamlit_app.py'), default_timeout=60).run()
     assert not app.exception
+    assert [tab.label for tab in app.tabs] == [':material/candlestick_chart: График',
+                                               ':material/menu_book: Руководство']
     preserved = deepcopy(app.session_state['result'].cases)
     run_id = app.session_state['result'].metadata['run_id']
 
@@ -182,6 +184,18 @@ def test_chart_switch_keeps_v12_signals_close_frames_and_export_table():
                for layer in calendar['vconcat'][0]['layer']
                if layer.get('mark', {}).get('type') == 'line')
     pd.testing.assert_frame_equal(original_table, calendar_table, check_exact=True)
+    # Hiding a popup must retain the chart specification and historical moment.
+    clock = next(widget for widget in app.slider if widget.label.startswith('Исторический'))
+    position = clock.value
+    app.toggle(key='chart_tooltips').set_value(False).run()
+    hidden, _, hidden_table = capture()
+    assert hidden == calendar
+    pd.testing.assert_frame_equal(calendar_table, hidden_table, check_exact=True)
+    assert next(widget for widget in app.slider if widget.label.startswith('Исторический')).value == position
+    app.toggle(key='chart_tooltips').set_value(True).run()
+    restored, _, restored_table = capture()
+    assert restored == calendar
+    pd.testing.assert_frame_equal(calendar_table, restored_table, check_exact=True)
     assert app.session_state['result'].cases == preserved
     assert app.session_state['result'].metadata['run_id'] == run_id
 

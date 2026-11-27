@@ -181,6 +181,15 @@
     "continuous_roll": "Existing coherent pre-roll prices count toward max(40,L), up-to-8L analog history and 9L+59 context; no extra 40/50 warmup solely for a contract roll."
   },
   "display": {
+    "navigation_tabs": ["График", "Руководство"],
+    "chart_tooltips": {
+      "control_label": "Подсказки",
+      "default": true,
+      "toggle_changes": "CSS visibility only, including an already-open tooltip; chart specification and detector data stay unchanged",
+      "public_candle_fields": "contract, UTC close, OHLC, consecutive confirmation age",
+      "public_phase_fields": "status, phase start UTC, frame publication UTC, known ending UTC, confirmed count, Close min/max",
+      "touch_layout": "bounded width and height with internal scrolling; full fields remain in the table and export"
+    },
     "yellow_from": 2,
     "green_from": 3,
     "confirmation_coloring_starts_at": "first actual confirmed close; red is already-confirmed age 1",

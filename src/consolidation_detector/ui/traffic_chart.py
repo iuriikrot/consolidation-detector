@@ -161,6 +161,13 @@ def _anchor_states(view):
     return list(anchors.values())
 
 
+def _clock_label(value):
+    """Compact UTC display only; original publication fields remain intact."""
+    if value is None:
+        return "Пока неизвестно"
+    return pd.Timestamp(value).tz_convert("UTC").isoformat(sep=" ").removesuffix("+00:00")
+
+
 def _line_domain(view, traffic, *, show_candidates=False, candidates=None):
     values = [bar["close"] for bar in view["bars"]]
     values.extend(box[key] for box in _green_boxes(view, traffic) for key in ("low", "high"))
@@ -187,6 +194,7 @@ def interactive_traffic_chart(view, traffic, *, show_candidates=False, calendar_
         confirmed = _is_confirmed(state, status)
         stage = item["maturity_stage"] if confirmed else None
         row.update(phase_age=item["phase_age"] if confirmed else None,
+                   phase_known_at_label=_clock_label(row.get("phase_known_at")),
                    maturity_stage=stage, maturity_label=STAGE_LABELS.get(stage),
                    maturity_color=item["maturity_color"] if confirmed else None)
         if confirmed:
@@ -204,13 +212,21 @@ def interactive_traffic_chart(view, traffic, *, show_candidates=False, calendar_
     for row in green["data"]["values"]:
         item = by_clock[str(row["available_at"])]
         row.update({key: item[key] for key in ("phase_age", "maturity_stage", "maturity_label", "maturity_color")})
-    extra_tooltip = [{"field": "phase_age", "type": "quantitative", "title": "Подтверждённых закрытий"},
-                     {"field": "maturity_label", "type": "nominal", "title": "Длительность подтверждения"}]
+        row["phase_known_at_label"] = item["phase_known_at_label"]
+    for tooltip in green["encoding"].get("tooltip", []):
+        if tooltip.get("field") == "phase_known_at":
+            tooltip.update(field="phase_known_at_label", title="Фаза с · UTC")
+    extra_tooltip = [{"field": "phase_age", "type": "quantitative", "title": "Подтверждений подряд"}]
     green["encoding"].setdefault("tooltip", []).extend(deepcopy(extra_tooltip))
-    # Preserve OHLC and true UTC tooltips on both original candle layers.
+    # Keep candle prices and UTC; phase details are in the frame/table instead.
     for layer in layers[1:]:
         if "data" not in layer:
+            layer["encoding"]["tooltip"] = [field for field in layer["encoding"].get("tooltip", [])
+                if field.get("field") not in ("state", "first_confirmation_at", "phase_known_at")]
             layer["encoding"].setdefault("tooltip", []).extend(deepcopy(extra_tooltip))
+    spec["vconcat"][1]["encoding"]["tooltip"] = [
+        field for field in spec["vconcat"][1]["encoding"]["tooltip"]
+        if field.get("field") not in ("state", "first_confirmation_at", "phase_known_at")]
     spec["vconcat"][1]["encoding"]["tooltip"].extend(deepcopy(extra_tooltip))
     if chart_type == "line":
         for position, (row, segment) in enumerate(zip(rows, _close_segments(view))):
@@ -252,6 +268,9 @@ def interactive_traffic_chart(view, traffic, *, show_candidates=False, calendar_
             "last_confirmation_utc": str(box["true_end_available_at"]),
             "ended_known_at": box.get("ended_known_at"),
             "box_known_at": box["box_known_at"],
+            "phase_start_label": _clock_label(box["true_start_available_at"]),
+            "box_known_at_label": _clock_label(box["box_known_at"]),
+            "ended_known_at_label": _clock_label(box.get("ended_known_at")),
             "visible_confirmed_closes": box["visible_confirmed_closes"],
             "clipped_left_label": "Да" if box["clipped_left"] else "Нет",
             "box_status": _box_status(box),
@@ -261,6 +280,8 @@ def interactive_traffic_chart(view, traffic, *, show_candidates=False, calendar_
             clock_rows.append({"box_clock_x": str(box["box_known_at"]) if calendar_axis else known_position,
                                "phase_high": box["high"], "box_known_at": str(box["box_known_at"]),
                                "phase_start_utc": str(box["true_start_available_at"]),
+                               "box_known_at_label": _clock_label(box["box_known_at"]),
+                               "phase_start_label": _clock_label(box["true_start_available_at"]),
                                "green_from": traffic["settings"]["green_from"]})
     coordinate = {"field": "box_left", "type": "temporal" if calendar_axis else "quantitative",
                   "scale": {"type": "utc"} if calendar_axis else
@@ -340,9 +361,9 @@ def interactive_traffic_chart(view, traffic, *, show_candidates=False, calendar_
                 "x": {**deepcopy(coordinate), "field": "box_clock_x"},
                 "y": {**deepcopy(wick_encoding["y"]), "field": "phase_high"},
                 "tooltip": [{"field": field, "type": kind, "title": title} for field, kind, title in (
-                    ("box_known_at", "nominal", "Зелёная рамка появилась UTC"),
-                    ("phase_start_utc", "nominal", "Первое подтверждение фазы UTC"),
-                    ("green_from", "quantitative", "Зелёный начиная с подтверждения №"))]}})
+                    ("box_known_at_label", "nominal", "Рамка с · UTC"),
+                    ("phase_start_label", "nominal", "Фаза с · UTC"),
+                    ("green_from", "quantitative", "Подтверждение №"))]}})
     for completed in (False, True):
         matching = [row for row in box_rows if row["completed"] == completed]
         if not matching:
@@ -355,18 +376,15 @@ def interactive_traffic_chart(view, traffic, *, show_candidates=False, calendar_
             "y": {**deepcopy(wick_encoding["y"]), "field": "phase_low"},
             "y2": {"field": "phase_high"},
             "stroke": {"field": "box_color", "type": "nominal", "scale": None, "legend": None},
-            "tooltip": [{"field": field, "type": kind, "title": title} for field, kind, title in (
-                ("box_status", "nominal", "Фаза"), ("phase_start_utc", "nominal", "Первое подтверждение UTC"),
-                ("box_known_at", "nominal", "Зелёная рамка появилась UTC"),
-                ("last_confirmation_utc", "nominal", "Последнее подтверждение UTC"),
-                ("ended_known_at", "nominal", "Завершение стало известно UTC"),
-                ("clipped_left_label", "nominal", "Начало за левым краем"),
-                ("visible_confirmed_closes", "quantitative", "Видимых подтверждений"),
-                ("confirmed_closes", "quantitative", "Подтверждённых закрытий"),
-                ("phase_low", "quantitative", "Минимум Close рамки"),
-                ("phase_high", "quantitative", "Максимум Close рамки"),
-                ("ohlc_low", "quantitative", "Минимум Low подтверждённых свечей"),
-                ("ohlc_high", "quantitative", "Максимум High подтверждённых свечей"))]}})
+            "tooltip": [{"field": field, "type": kind, "title": title,
+                         **({"format": f".{price_precision(view)}f"} if kind == "quantitative" and field.startswith("phase_") else {})}
+                        for field, kind, title in (
+                ("box_status", "nominal", "Фаза"), ("phase_start_label", "nominal", "Фаза с · UTC"),
+                ("box_known_at_label", "nominal", "Рамка с · UTC"),
+                ("ended_known_at_label", "nominal", "Конец известен · UTC"),
+                ("confirmed_closes", "quantitative", "Подтверждений"),
+                ("phase_low", "quantitative", "Close min"),
+                ("phase_high", "quantitative", "Close max"))]}})
     if chart_type == "line":
         domain = list(_line_domain(view, traffic, show_candidates=show_candidates, candidates=candidates))
         title = "Скорректированная цена Close" if view.get("price_mode") == "continuous" else "Цена закрытия Close"
