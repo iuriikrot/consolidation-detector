@@ -73,7 +73,7 @@ class ObservationSummaryTests(unittest.TestCase):
             self.assertEqual(result[field]["price_basis"], "ohlc")
         self.assertEqual((result["raw_anchor"]["low"], result["raw_anchor"]["high"]), (90., 120.))
         self.assertEqual(result["phase_known_at"], case["bars"][42]["available_at"])
-        self.assertEqual(result["box_known_at"], case["bars"][46]["available_at"])
+        self.assertEqual(result["box_known_at"], case["bars"][44]["available_at"])
         self.assertEqual(result["phase_age"], 6)
         self.assertEqual(case, original)
 
@@ -86,7 +86,7 @@ class ObservationSummaryTests(unittest.TestCase):
         result, _, _ = observe(case, 52, history_limit=2)
         self.assertEqual(result["first_confirmation_at"], case["bars"][42]["available_at"])
         self.assertEqual(result["phase_known_at"], case["bars"][48]["available_at"])
-        self.assertEqual(result["box_known_at"], case["bars"][52]["available_at"])
+        self.assertEqual(result["box_known_at"], case["bars"][50]["available_at"])
         self.assertEqual(result["phase_age"], 5)
         self.assertEqual(result["phase_range"]["low"], 97.)
 
@@ -97,7 +97,7 @@ class ObservationSummaryTests(unittest.TestCase):
         second["states"][42].update(current_low=94., current_high=108.)
         result, _, _ = observe(second, 43, cases=[first, second])
         self.assertEqual(result["case_id"], "case-b")
-        self.assertEqual((result["phase_age"], result["maturity_stage"]), (2, "red"))
+        self.assertEqual((result["phase_age"], result["maturity_stage"]), (2, "yellow"))
         self.assertEqual(result["phase_range"]["low"], 94.)
         self.assertIsNone(result["box_known_at"])
         self.assertEqual(result["confirmed_envelope"]["confirmed_closes"], 2)
@@ -128,7 +128,7 @@ class ObservationSummaryTests(unittest.TestCase):
         self.assertEqual(len(traffic["phases"]), 2)
         self.assertIsNotNone(traffic["phases"][0]["box_known_at"])
         self.assertEqual(result["phase_known_at"], case["bars"][42]["available_at"])
-        self.assertEqual((result["phase_age"], result["maturity_stage"]), (2, "red"))
+        self.assertEqual((result["phase_age"], result["maturity_stage"]), (2, "yellow"))
         self.assertIsNone(result["box_known_at"])
         self.assertEqual(result["confirmed_envelope"]["confirmed_closes"], 2)
 

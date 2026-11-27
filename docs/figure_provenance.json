@@ -3,15 +3,19 @@
   "application_version": "12.0.0",
   "mathematical_profile": "v12",
   "main_frame_price_basis": "close",
+  "display_defaults": {
+    "yellow_from": 2,
+    "green_from": 3
+  },
   "real_examples": {
     "input": "examples/AAPL_15min.csv",
     "input_sha256": "38aa25949fb5c5dc8c598983a18158b9b1b353077b7a9e37a1a54c9f0d0ca20c",
     "calculation": "examples/results/AAPL_15min.json.gz",
     "calculation_sha256": "c19a3c71a1bdc34d37c02708902b2accf4d19aaac0cca7ce027902e9db592c34",
-    "cutoff": "2025-10-02T18:45:00+00:00",
+    "cutoff": "2025-10-02T18:15:00+00:00",
     "candidate_known_at": "2025-10-02T17:30:00+00:00",
     "first_confirmation_at": "2025-10-02T17:45:00+00:00",
-    "box_known_at": "2025-10-02T18:45:00+00:00",
+    "box_known_at": "2025-10-02T18:15:00+00:00",
     "component_decision_idx": 41,
     "component_lookback": 12,
     "original_score": 0.5760308966024485,
@@ -35,37 +39,37 @@
       },
       {
         "name": "green_frame",
-        "cutoff": "2025-10-02T18:45:00+00:00",
+        "cutoff": "2025-10-02T18:15:00+00:00",
         "asset": "assets/AAPL_green_confirmation.svg",
         "chart_type": "candles",
         "price_basis": "close",
         "calculated_bars": 600,
         "display_history_limit": null,
-        "closed_bars": 47,
+        "closed_bars": 45,
         "historical_candidate_diagnostics": false,
-        "confirmed_closes": 5,
+        "confirmed_closes": 3,
         "green_frames": 1,
         "frames": [
           {
             "contract": "AAPL",
             "source_start_idx": 42,
-            "source_end_idx": 46,
+            "source_end_idx": 44,
             "phase_known_at": "2025-10-02T17:45:00+00:00",
-            "box_known_at": "2025-10-02T18:45:00+00:00",
+            "box_known_at": "2025-10-02T18:15:00+00:00",
             "ended_known_at": null,
-            "confirmed_closes": 5,
+            "confirmed_closes": 3,
             "price_basis": "close",
             "close_low": 257.12,
-            "close_high": 257.98,
+            "close_high": 257.42,
             "ohlc_low": 257.03,
-            "ohlc_high": 258.169,
+            "ohlc_high": 257.75,
             "completed": false,
             "censored": true,
             "censor_reason": "active_right_edge"
           }
         ],
         "consolidation_csv_rows": 1,
-        "consolidation_csv_sha256": "d1921f1ce5b065745e82763a68acee6e80e0cb04b9b72c2df74e0a2f9217d411"
+        "consolidation_csv_sha256": "4c7eda4fb08930149ea3d2ee74012dbc7ea7428436052ee9a2744e260abf5b32"
       },
       {
         "name": "same_prefix_candles",
@@ -85,7 +89,7 @@
             "source_start_idx": 42,
             "source_end_idx": 46,
             "phase_known_at": "2025-10-02T17:45:00+00:00",
-            "box_known_at": "2025-10-02T18:45:00+00:00",
+            "box_known_at": "2025-10-02T18:15:00+00:00",
             "ended_known_at": "2025-10-02T19:00:00+00:00",
             "confirmed_closes": 5,
             "price_basis": "close",
@@ -102,7 +106,7 @@
             "source_start_idx": 49,
             "source_end_idx": 53,
             "phase_known_at": "2025-10-02T19:30:00+00:00",
-            "box_known_at": "2025-10-03T14:00:00+00:00",
+            "box_known_at": "2025-10-02T20:00:00+00:00",
             "ended_known_at": null,
             "confirmed_closes": 5,
             "price_basis": "close",
@@ -116,7 +120,7 @@
           }
         ],
         "consolidation_csv_rows": 2,
-        "consolidation_csv_sha256": "1992d72eb73f6d8d6f9623897c20248847f31c75df3b811593a6192bada75b5f"
+        "consolidation_csv_sha256": "b0d3e8c3d7f29d7b9948e73781d5048108605763a7b28565f44daf6af2a17e25"
       },
       {
         "name": "same_prefix_line",
@@ -136,7 +140,7 @@
             "source_start_idx": 42,
             "source_end_idx": 46,
             "phase_known_at": "2025-10-02T17:45:00+00:00",
-            "box_known_at": "2025-10-02T18:45:00+00:00",
+            "box_known_at": "2025-10-02T18:15:00+00:00",
             "ended_known_at": "2025-10-02T19:00:00+00:00",
             "confirmed_closes": 5,
             "price_basis": "close",
@@ -153,7 +157,7 @@
             "source_start_idx": 49,
             "source_end_idx": 53,
             "phase_known_at": "2025-10-02T19:30:00+00:00",
-            "box_known_at": "2025-10-03T14:00:00+00:00",
+            "box_known_at": "2025-10-02T20:00:00+00:00",
             "ended_known_at": null,
             "confirmed_closes": 5,
             "price_basis": "close",
@@ -167,7 +171,7 @@
           }
         ],
         "consolidation_csv_rows": 2,
-        "consolidation_csv_sha256": "1992d72eb73f6d8d6f9623897c20248847f31c75df3b811593a6192bada75b5f"
+        "consolidation_csv_sha256": "b0d3e8c3d7f29d7b9948e73781d5048108605763a7b28565f44daf6af2a17e25"
       }
     ],
     "historical_candidate_diagnostics": false,
@@ -200,7 +204,7 @@
       50
     ],
     "phase_frames_or_close_line_cross_roll": false,
-    "green_frames": 2,
+    "green_frames": 3,
     "no_new_scoring_calls": true
   },
   "synthetic": [

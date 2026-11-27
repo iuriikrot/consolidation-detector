@@ -20,15 +20,15 @@ def project(case, at, *, cases=None, **kwargs):
 
 
 class TrafficProjectionTests(unittest.TestCase):
-    def test_exact_stages_first_two_red_next_two_yellow_fifth_green(self):
+    def test_default_stages_first_red_second_yellow_third_and_later_green(self):
         case = fixture()
-        expected = ["red", "red", "yellow", "yellow", "green"]
+        expected = ["red", "yellow", "green", "green", "green"]
         for age, stage in enumerate(expected, 1):
             result = project(case, 41 + age)
             row = result["rows"][-1]
             self.assertEqual((row["phase_age"], row["maturity_stage"]), (age, stage))
-            self.assertEqual(len(result["boxes"]), int(age >= 5))
-        self.assertEqual(result["boxes"][0]["box_known_at"], case["bars"][46]["available_at"])
+            self.assertEqual(len(result["boxes"]), int(age >= 3))
+        self.assertEqual(result["boxes"][0]["box_known_at"], case["bars"][44]["available_at"])
         self.assertFalse(result["boxes"][0]["completed"])
         self.assertEqual(result["boxes"][0]["start_idx"], 42)
 
@@ -44,13 +44,13 @@ class TrafficProjectionTests(unittest.TestCase):
                 build_traffic([case], case["bars"][46]["available_at"], view,
                               yellow_from=yellow, green_from=green)
 
-    def test_short_closed_phases_are_described_but_never_boxed(self):
-        for length, stage in [(1, "red"), (3, "yellow"), (4, "yellow")]:
+    def test_short_phases_are_boxed_only_after_the_default_third_close(self):
+        for length, stage in [(1, "red"), (2, "yellow"), (3, "green"), (4, "green")]:
             case = fixture(length=length)
             before = project(case, 41 + length)
             after = project(case, 42 + length)
-            self.assertEqual(before["boxes"], [])
-            self.assertEqual(after["boxes"], [])
+            self.assertEqual(len(before["boxes"]), int(length >= 3))
+            self.assertEqual(len(after["boxes"]), int(length >= 3))
             self.assertFalse(before["phases"][0]["completed"])
             phase = after["phases"][0]
             self.assertTrue(phase["completed"])
@@ -61,15 +61,15 @@ class TrafficProjectionTests(unittest.TestCase):
             self.assertEqual(phase["end_idx"], 41 + length)
 
     def test_green_completion_is_known_only_at_next_exact_close(self):
-        case = fixture(length=5)
-        before = project(case, 46)["boxes"][0]
-        after = project(case, 47)["boxes"][0]
+        case = fixture(length=3)
+        before = project(case, 44)["boxes"][0]
+        after = project(case, 45)["boxes"][0]
         self.assertFalse(before["completed"])
         self.assertIsNone(before["ended_known_at"])
         self.assertTrue(after["completed"])
-        self.assertEqual(after["ended_known_at"], case["bars"][47]["available_at"])
-        self.assertEqual((after["start_idx"], after["end_idx"]), (42, 46))
-        self.assertEqual(after["confirmed_closes"], 5)
+        self.assertEqual(after["ended_known_at"], case["bars"][45]["available_at"])
+        self.assertEqual((after["start_idx"], after["end_idx"]), (42, 44))
+        self.assertEqual(after["confirmed_closes"], 3)
 
     def test_loaded_period_edge_is_right_censored_even_if_no_more_bars_exist(self):
         case = fixture()
@@ -117,7 +117,7 @@ class TrafficProjectionTests(unittest.TestCase):
             self.assertEqual((box["ohlc_low"], box["ohlc_high"]), (1., 300.))
             self.assertEqual(box["price_basis"], "close")
             self.assertEqual(box["confirmed_closes"], 6)
-            self.assertEqual(box["box_known_at"], case["bars"][46]["available_at"])
+            self.assertEqual(box["box_known_at"], case["bars"][44]["available_at"])
         self.assertEqual(case, original)
         self.assertEqual(full, compose_view([case], cutoff, history_limit=None))
 
@@ -126,7 +126,7 @@ class TrafficProjectionTests(unittest.TestCase):
         early, later = project(case, 44), project(case, 50)
         self.assertEqual(early["rows"], later["rows"][:len(early["rows"])])
         self.assertEqual([row["maturity_stage"] for row in later["rows"][42:47]],
-                         ["red", "red", "yellow", "yellow", "green"])
+                         ["red", "yellow", "green", "green", "green"])
 
     def test_future_payload_poison_and_future_only_bounds_do_not_affect_prefix(self):
         case = fixture()

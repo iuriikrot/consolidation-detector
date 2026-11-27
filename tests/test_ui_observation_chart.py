@@ -11,26 +11,27 @@ from tests.test_ui_trading_chart import case as gapped_case
 
 
 class ObservationChartTests(unittest.TestCase):
-    def projected(self, idx, history=None, green=5):
+    def projected(self, idx, history=None, green=None):
         case = synthetic_case()
         cutoff = case['bars'][idx]['available_at']
         view = compose_view([case], cutoff, history_limit=history)
-        traffic = build_traffic([case], cutoff, view, yellow_from=min(3, green-1), green_from=green)
+        traffic = (build_traffic([case], cutoff, view) if green is None else
+                   build_traffic([case], cutoff, view, yellow_from=min(3, green-1), green_from=green))
         return case, view, traffic
 
-    def test_clock_is_fifth_close_not_first_and_crop_does_not_move_marker(self):
-        case, view, traffic = self.projected(46)
+    def test_default_clock_is_third_close_not_first_and_crop_does_not_move_marker(self):
+        case, view, traffic = self.projected(44)
         spec = interactive_traffic_chart(view, traffic).to_dict()
         marker = next(layer for layer in spec['vconcat'][0]['layer'] if layer['mark']['type'] == 'point')
-        self.assertEqual(marker['data']['values'][0]['box_clock_x'], 46)
-        self.assertEqual(marker['data']['values'][0]['box_known_at'], case['bars'][46]['available_at'])
+        self.assertEqual(marker['data']['values'][0]['box_clock_x'], 44)
+        self.assertEqual(marker['data']['values'][0]['box_known_at'], case['bars'][44]['available_at'])
         box = spec['vconcat'][0]['layer'][-1]['data']['values'][0]
         self.assertEqual(box['phase_start_utc'], case['bars'][42]['available_at'])
-        self.assertEqual(box['box_known_at'], case['bars'][46]['available_at'])
+        self.assertEqual(box['box_known_at'], case['bars'][44]['available_at'])
         _, cropped, tr = self.projected(49, history=2)
         layers = interactive_traffic_chart(cropped, tr).to_dict()['vconcat'][0]['layer']
         self.assertFalse(any(layer['mark']['type'] == 'point' for layer in layers))
-        self.assertEqual(layers[-1]['data']['values'][0]['box_known_at'], case['bars'][46]['available_at'])
+        self.assertEqual(layers[-1]['data']['values'][0]['box_known_at'], case['bars'][44]['available_at'])
 
     def test_custom_green_threshold_clock_and_svg_are_consistent(self):
         ns = {'s': 'http://www.w3.org/2000/svg'}

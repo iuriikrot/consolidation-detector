@@ -79,7 +79,7 @@ class ContinuousProjectionTests(unittest.TestCase):
         self.assertEqual([r["phase_age"] for r in traffic["rows"]][49:55],
                          [None, None, None, None, None, 1])
         self.assertEqual(traffic["rows"][54]["maturity_stage"], "red")
-        self.assertEqual(new["box_known_at"], case["bars"][58]["available_at"])
+        self.assertEqual(new["box_known_at"], case["bars"][56]["available_at"])
         self.assertEqual(view["states"][49]["state"], "ended")
 
     def test_candidate_frame_stays_on_old_contract_and_does_not_complete_on_roll(self):
@@ -100,7 +100,7 @@ class ContinuousProjectionTests(unittest.TestCase):
         self.assertEqual([b["source_index"] for b in view["bars"]], [56, 57])
         self.assertEqual(view["coverage"], ["calculated", "calculated"])
         self.assertEqual([r["phase_age"] for r in traffic["rows"]], [3, 4])
-        self.assertEqual([r["maturity_stage"] for r in traffic["rows"]], ["yellow", "yellow"])
+        self.assertEqual([r["maturity_stage"] for r in traffic["rows"]], ["green", "green"])
         self.assertEqual(view["phases"][0]["phase_known_at"], case["bars"][54]["available_at"])
         self.assertEqual(candidates["boxes"][0]["candidate_known_at"], case["bars"][52]["available_at"])
         self.assertEqual(candidates["boxes"][0]["true_start_idx"], 52)

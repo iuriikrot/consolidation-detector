@@ -92,11 +92,11 @@
     {
       "parameter": "Цвета по возрасту подтверждения",
       "default": {
-        "red": "1..2",
-        "yellow": "3..4",
-        "green": "age>=5"
+        "red": "age=1",
+        "yellow": "age=2",
+        "green": "age>=3"
       },
-      "rule": "Default yellow_from3, green_from5; display only, not confidence/warmup"
+      "rule": "Default yellow_from=2, green_from=3; display only, not confidence/warmup"
     },
     {
       "parameter": "Численная защита деления",
@@ -181,8 +181,8 @@
     "continuous_roll": "Existing coherent pre-roll prices count toward max(40,L), up-to-8L analog history and 9L+59 context; no extra 40/50 warmup solely for a contract roll."
   },
   "display": {
-    "yellow_from": 3,
-    "green_from": 5,
+    "yellow_from": 2,
+    "green_from": 3,
     "confirmation_coloring_starts_at": "first actual confirmed close; red is already-confirmed age 1",
     "green_frame_known_at": "actual green_from-th consecutive confirmation; diamond marker",
     "changes_calculation": false,
@@ -207,7 +207,16 @@
       "history_crop": "preserve original publication clock; never synthesize marker at cropped left edge",
       "gaps": "split censored fragments; only observed contiguous stop completes observation",
       "roll": "stop historical levels for old contract; do not extend them into the new contract",
-      "main_chart_default": false
+      "main_chart_default": false,
+      "completed": "observed contiguous ended close of raw candidate; does not mean confirmation",
+      "first_confirmation_at": "independent actual first confirmation clock or null; completed=true and null is valid",
+      "confirmed": "first_confirmation_at is present by as_of; not green maturity or quality label",
+      "ui_column_labels": {
+        "confirmed": "Подтверждался",
+        "completed": "Наблюдение завершено",
+        "first_confirmation_at": "Первое подтверждение · UTC"
+      },
+      "completed_without_confirmation_label": "Завершён без подтверждения; observed ending, not expiration by timeout"
     },
     "green_frame_bounds": "min/max Close of the same consecutive confirmed v12 phase candles; OHLC bounds retained separately",
     "price_basis": "close",

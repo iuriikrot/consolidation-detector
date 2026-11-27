@@ -9,7 +9,7 @@ from pandas.testing import assert_frame_equal
 
 from consolidation_detector.ui.chart import compose_view
 from consolidation_detector.ui.consolidations import CONSOLIDATION_COLUMNS, consolidations_table
-from consolidation_detector.ui.traffic import build_traffic
+from consolidation_detector.ui.traffic import build_traffic, DEFAULT_YELLOW_FROM, DEFAULT_GREEN_FROM
 from tests.test_ui_fixtures import fixture
 
 
@@ -18,8 +18,8 @@ def table(case, index, **kwargs):
 
 
 def test_empty_export_has_stable_csv_headers_and_does_not_export_short_phases():
-    case = fixture(length=4)
-    for cutoff in (39, 45, 46):
+    case = fixture(length=2)
+    for cutoff in (39, 43, 44):
         result = table(case, cutoff)
         assert result.empty
         assert tuple(result.columns) == CONSOLIDATION_COLUMNS
@@ -27,25 +27,27 @@ def test_empty_export_has_stable_csv_headers_and_does_not_export_short_phases():
 
 
 def test_export_separates_detection_frame_visibility_and_observed_end():
-    case = fixture(length=5)
-    assert table(case, 45).empty
-    active = table(case, 46).iloc[0]
-    complete = table(case, 47).iloc[0]
+    case = fixture(length=3)
+    assert (DEFAULT_YELLOW_FROM, DEFAULT_GREEN_FROM) == (2, 3)
+    assert table(case, 43).empty
+    active = table(case, 44).iloc[0]
+    complete = table(case, 45).iloc[0]
+    assert (active.yellow_from, active.green_from) == (2, 3)
     assert active.id == complete.id
-    assert (active.source_start_idx, active.source_end_idx) == (42, 46)
+    assert (active.source_start_idx, active.source_end_idx) == (42, 44)
     assert active.start_time == case['bars'][42]['time']
     assert active.start_available_at == active.detected_at == case['bars'][42]['available_at']
-    assert active.end_time == case['bars'][46]['time']
-    assert active.end_available_at == active.frame_known_at == case['bars'][46]['available_at']
+    assert active.end_time == case['bars'][44]['time']
+    assert active.end_available_at == active.frame_known_at == case['bars'][44]['available_at']
     assert not active.completed and active.censored
     assert active.ended_known_at is None
     assert active.censor_reason == 'active_right_edge'
     assert complete.completed and not complete.censored
-    assert complete.ended_known_at == case['bars'][47]['available_at']
-    assert complete.end_available_at == case['bars'][46]['available_at']
-    assert complete.confirmed_closes == 5
+    assert complete.ended_known_at == case['bars'][45]['available_at']
+    assert complete.end_available_at == case['bars'][44]['available_at']
+    assert complete.confirmed_closes == 3
     assert complete.price_basis == 'close'
-    assert not {'training_eligible', 'accepted', 'bridge_closes'}.intersection(table(case, 47).columns)
+    assert not {'training_eligible', 'accepted', 'bridge_closes'}.intersection(table(case, 45).columns)
 
 
 def test_close_frame_and_csv_preserve_separate_complete_ohlc_envelope():
@@ -86,19 +88,23 @@ def test_download_uses_full_known_prefix_after_arbitrary_viewport_work():
 
 def test_future_payload_and_truncated_input_do_not_change_exported_prefix():
     case = fixture()
-    cutoff = case['bars'][46]['available_at']
-    expected = consolidations_table([case], cutoff)
-    changed = deepcopy(case)
-    for bar in changed['bars'][47:]:
-        bar.update(time='POISON', open='POISON', high='POISON', low='POISON', close='POISON')
-    for state in changed['states'][47:]:
-        state.update(state='POISON', idx='POISON', phase_id={'future': True})
-    assert_frame_equal(consolidations_table([changed], cutoff), expected, check_exact=True)
-    truncated = deepcopy(case)
-    truncated['bars'] = truncated['bars'][:47]
-    truncated['states'] = truncated['states'][:47]
-    assert_frame_equal(consolidations_table([truncated], cutoff), expected, check_exact=True)
-    assert 'FORBIDDEN' not in expected.to_json()
+    # The future must neither make the third-close frame appear early nor alter it
+    # at its actual publication close or after it has already become visible.
+    for index in (43, 44, 46):
+        cutoff = case['bars'][index]['available_at']
+        expected = consolidations_table([case], cutoff)
+        assert len(expected) == int(index >= 44)
+        changed = deepcopy(case)
+        for bar in changed['bars'][index + 1:]:
+            bar.update(time='POISON', open='POISON', high='POISON', low='POISON', close='POISON')
+        for state in changed['states'][index + 1:]:
+            state.update(state='POISON', idx='POISON', phase_id={'future': True})
+        assert_frame_equal(consolidations_table([changed], cutoff), expected, check_exact=True)
+        truncated = deepcopy(case)
+        truncated['bars'] = truncated['bars'][:index + 1]
+        truncated['states'] = truncated['states'][:index + 1]
+        assert_frame_equal(consolidations_table([truncated], cutoff), expected, check_exact=True)
+        assert 'FORBIDDEN' not in expected.to_json()
 
 
 def test_calculation_gaps_export_separate_censored_fragments_without_stitching():
@@ -112,13 +118,16 @@ def test_calculation_gaps_export_separate_censored_fragments_without_stitching()
     assert first.ended_known_at is None
     assert second.source_start_idx == 48 and second.left_censored
     assert second.detected_at == case['bars'][42]['available_at']
-    assert second.frame_known_at == case['bars'][52]['available_at']
+    assert second.frame_known_at == case['bars'][50]['available_at']
 
 
 def test_custom_green_age_controls_export_without_changing_source_states():
     case = fixture(length=4)
     original = deepcopy(case)
-    assert table(case, 45).empty
+    default = table(case, 45)
+    assert len(default) == 1
+    assert default.iloc[0].frame_known_at == case['bars'][44]['available_at']
+    assert table(case, 46, yellow_from=3, green_from=5).empty
     changed = table(case, 45, yellow_from=2, green_from=4, price_mode='continuous')
     assert len(changed) == 1
     assert changed.iloc[0].frame_known_at == case['bars'][45]['available_at']

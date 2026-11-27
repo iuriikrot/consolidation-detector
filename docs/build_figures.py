@@ -7,7 +7,7 @@ from pathlib import Path
 
 from consolidation_detector.ui.chart import compose_view
 from consolidation_detector.ui.consolidations import consolidations_table
-from consolidation_detector.ui.traffic import build_traffic
+from consolidation_detector.ui.traffic import DEFAULT_GREEN_FROM, DEFAULT_YELLOW_FROM, build_traffic
 from consolidation_detector.ui.traffic_chart import render_traffic_chart
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -31,7 +31,7 @@ def main():
     confirmations = [state for state in case["states"] if state["state"] == "consolidating"]
     first = confirmations[0]
     same_phase = [state for state in confirmations if state["phase_id"] == first["phase_id"]]
-    green = same_phase[4]
+    green = same_phase[DEFAULT_GREEN_FROM - 1]
     cutoff = green["available_at"]
     candidate_idx = next(state["idx"] for state in case["states"]
                          if state["candidate_known_at"] == first["candidate_known_at"])
@@ -134,6 +134,7 @@ def main():
         "application_version": "12.0.0",
         "mathematical_profile": "v12",
         "main_frame_price_basis": "close",
+        "display_defaults": {"yellow_from": DEFAULT_YELLOW_FROM, "green_from": DEFAULT_GREEN_FROM},
         "real_examples": {
             "input": "examples/AAPL_15min.csv",
             "input_sha256": hashlib.sha256((ROOT / "examples" / "AAPL_15min.csv").read_bytes()).hexdigest(),

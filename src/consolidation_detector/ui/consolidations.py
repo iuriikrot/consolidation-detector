@@ -12,7 +12,7 @@ import json
 import pandas as pd
 
 from .chart import compose_view
-from .traffic import build_traffic
+from .traffic import DEFAULT_GREEN_FROM, DEFAULT_YELLOW_FROM, build_traffic
 from .validation import _utc
 
 
@@ -27,7 +27,8 @@ CONSOLIDATION_COLUMNS = (
 )
 
 
-def consolidations_table(cases, as_of, *, price_mode="raw", yellow_from=3, green_from=5):
+def consolidations_table(cases, as_of, *, price_mode="raw",
+                         yellow_from=DEFAULT_YELLOW_FROM, green_from=DEFAULT_GREEN_FROM):
     """Return every phase whose frame is already known at the chosen cutoff.
 
     Construction always uses the full known prefix, independent of viewport,

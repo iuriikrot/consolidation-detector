@@ -10,6 +10,8 @@ from .chart import compose_view
 
 
 COLORS = {"red": "#dc2626", "yellow": "#d97706", "green": "#0f766e"}
+DEFAULT_YELLOW_FROM = 2
+DEFAULT_GREEN_FROM = 3
 
 
 def _settings(yellow_from, green_from):
@@ -30,7 +32,8 @@ def _row_key(bar):
     return bar["case_id"], bar["source_index"]
 
 
-def build_traffic(cases, as_of, visible_view, *, yellow_from=3, green_from=5):
+def build_traffic(cases, as_of, visible_view, *,
+                  yellow_from=DEFAULT_YELLOW_FROM, green_from=DEFAULT_GREEN_FROM):
     """Project persistence and green-qualified frames over a validated view.
 
     ``rows`` align exactly with ``visible_view['bars']``. Every row retains the

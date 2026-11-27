@@ -39,12 +39,12 @@ class TrafficChartTests(unittest.TestCase):
         confirmed = spec["vconcat"][0]["layer"][0]
         self.assertNotIn("color", confirmed["mark"])
         self.assertEqual([row["maturity_stage"] for row in confirmed["data"]["values"]],
-                         ["red", "red", "yellow", "yellow", "green", "green", "green", "green"])
+                         ["red", "yellow", "green", "green", "green", "green", "green", "green"])
         self.assertEqual([row["phase_age"] for row in confirmed["data"]["values"]], list(range(1, 9)))
         rows = spec["data"]["values"]
         self.assertEqual(rows[42]["state_color"], COLORS["red"])
-        self.assertEqual(rows[44]["state_color"], COLORS["yellow"])
-        self.assertEqual(rows[46]["state_color"], COLORS["green"])
+        self.assertEqual(rows[43]["state_color"], COLORS["yellow"])
+        self.assertEqual(rows[44]["state_color"], COLORS["green"])
         self.assertIsNone(rows[41]["maturity_stage"])
         for layer in spec["vconcat"][0]["layer"][1:3]:
             color = layer["encoding"]["color"]
@@ -56,17 +56,17 @@ class TrafficChartTests(unittest.TestCase):
 
     def test_first_green_close_creates_dashed_box_and_observed_stop_makes_solid(self):
         sample = synthetic_case()
-        four, four_traffic = projected(sample, 45)
-        self.assertEqual(four_traffic["boxes"], [])
-        self.assertEqual(groups(render_traffic_chart(four, four_traffic), "traffic-phase-frame"), [])
-        five, five_traffic = projected(sample, 46)
-        spec = interactive_traffic_chart(five, five_traffic).to_dict()
+        two, two_traffic = projected(sample, 43)
+        self.assertEqual(two_traffic["boxes"], [])
+        self.assertEqual(groups(render_traffic_chart(two, two_traffic), "traffic-phase-frame"), [])
+        three, three_traffic = projected(sample, 44)
+        spec = interactive_traffic_chart(three, three_traffic).to_dict()
         layer = spec["vconcat"][0]["layer"][-1]
         self.assertEqual(layer["mark"]["strokeDash"], [5, 3])
         row = layer["data"]["values"][0]
-        self.assertEqual((row["box_left"], row["box_right"]), (41.54, 46.46))
+        self.assertEqual((row["box_left"], row["box_right"]), (41.54, 44.46))
         self.assertIsNone(row["ended_known_at"])
-        active = groups(render_traffic_chart(five, five_traffic), "traffic-phase-frame")[0]
+        active = groups(render_traffic_chart(three, three_traffic), "traffic-phase-frame")[0]
         self.assertEqual(active.find("s:rect", NS).attrib["stroke-dasharray"], "5 3")
         closed, closed_traffic = projected(sample, 50)
         layer = interactive_traffic_chart(closed, closed_traffic).to_dict()["vconcat"][0]["layer"][-1]
@@ -79,7 +79,7 @@ class TrafficChartTests(unittest.TestCase):
         self.assertNotIn("stroke-dasharray", solid.find("s:rect", NS).attrib)
         self.assertEqual(solid.attrib["data-end-idx"], "49")
 
-    def test_closed_short_phase_keeps_colors_without_any_box_in_both_renderers(self):
+    def test_three_close_phase_keeps_early_colors_and_its_completed_box(self):
         sample = synthetic_case()
         # The second original phase starts at 65; close it after three confirmations.
         sample["states"][68] = {**deepcopy(sample["states"][70]), "idx": 68,
@@ -89,15 +89,16 @@ class TrafficChartTests(unittest.TestCase):
             (view["bars"], view["states"], view["coverage"])]
         view["phases"] = [phase for phase in view["phases"] if phase["start_idx"] == 65]
         traffic = build_traffic([sample], sample["bars"][68]["available_at"], view)
-        self.assertEqual([item["maturity_stage"] for item in traffic["rows"]], ["red", "red", "yellow", None])
-        self.assertEqual(traffic["boxes"], [])
+        self.assertEqual([item["maturity_stage"] for item in traffic["rows"]], ["red", "yellow", "green", None])
+        self.assertEqual(len(traffic["boxes"]), 1)
         self.assertTrue(traffic["phases"][0]["completed"])
+        self.assertEqual(traffic["boxes"][0]["box_known_at"], sample["bars"][67]["available_at"])
         spec = interactive_traffic_chart(view, traffic).to_dict()
-        self.assertFalse(any("stroke" in layer["encoding"] for layer in spec["vconcat"][0]["layer"]))
-        self.assertEqual(groups(render_traffic_chart(view, traffic), "traffic-phase-frame"), [])
+        self.assertTrue(any("stroke" in layer["encoding"] for layer in spec["vconcat"][0]["layer"]))
+        self.assertEqual(len(groups(render_traffic_chart(view, traffic), "traffic-phase-frame")), 1)
         timeline = render_traffic_timeline(view, traffic)
         self.assertEqual([group.find("s:rect", NS).attrib["fill"] for group in groups(timeline, "state-cell")],
-                         [COLORS["red"], COLORS["red"], COLORS["yellow"], "#eef2f6"])
+                         [COLORS["red"], COLORS["yellow"], COLORS["green"], "#eef2f6"])
 
     def test_cropped_phase_uses_full_age_and_full_known_close_bounds(self):
         sample = synthetic_case()

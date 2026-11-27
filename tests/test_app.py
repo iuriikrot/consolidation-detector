@@ -15,6 +15,8 @@ def test_bundled_examples_replay_and_scope_reset():
     assert not app.exception
     assert 'result' in app.session_state
     assert len(app.session_state['result'].states) == 600
+    assert next(widget for widget in app.number_input if widget.label.startswith('Жёлтый')).value == 2
+    assert next(widget for widget in app.number_input if widget.label.startswith('Зелёный')).value == 3
     clock = next(widget for widget in app.slider if widget.label.startswith('Исторический'))
     clock.set_value(46).run()
     assert not app.exception

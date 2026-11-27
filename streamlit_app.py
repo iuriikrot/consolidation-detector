@@ -19,6 +19,7 @@ _project_package, PACKAGE_SOURCE_REVISION = load_local_package(ROOT)
 from consolidation_detector import AnalysisResult, analyze, load_csv
 from consolidation_detector.api import _matrix_values, implementation_hash, json_safe
 from consolidation_detector.ui.consolidations import consolidations_table
+from consolidation_detector.ui.traffic import DEFAULT_GREEN_FROM, DEFAULT_YELLOW_FROM
 from consolidation_detector.ui import (
     build_candidates, build_traffic, compose_view, interactive_traffic_chart,
     observation_summary, render_traffic_chart, render_traffic_timeline,
@@ -124,8 +125,8 @@ def draw_result(result):
     calendar_axis = settings[2].checkbox("Календарная ось", value=False)
     with st.expander("Цвета и диагностика"):
         cols = st.columns(2)
-        yellow = int(cols[0].number_input("Жёлтый с подтверждения №", 2, 49, 3))
-        green = int(cols[1].number_input("Зелёный с подтверждения №", 3, 50, 5))
+        yellow = int(cols[0].number_input("Жёлтый с подтверждения №", 2, 49, DEFAULT_YELLOW_FROM))
+        green = int(cols[1].number_input("Зелёный с подтверждения №", 3, 50, DEFAULT_GREEN_FROM))
         show_candidate_levels = st.checkbox("Диагностика: исторические уровни кандидатов", False)
         show_anchors = st.checkbox("Диагностика исходных CDF-якорей", False)
         st.caption("Возраст — число подтверждений подряд. Изменение цветов не меняет расчёт детектора.")
@@ -213,15 +214,23 @@ def draw_result(result):
         candidate_export = build_candidates(chosen, as_of, known)
         fields = ["contract", "candidate_known_at", "first_confirmation_at", "true_end_available_at",
                   "anchor_lookback", "seed_start_available_at", "seed_end_available_at",
-                  "low", "high", "completed", "censored"]
+                  "low", "high", "confirmed", "completed", "censored"]
         if candidate_export["boxes"]:
-            st.dataframe(pd.DataFrame(candidate_export["boxes"])[fields], hide_index=True, width="stretch")
+            st.dataframe(pd.DataFrame(candidate_export["boxes"])[fields], hide_index=True, width="stretch",
+                         column_config={
+                             "confirmed": st.column_config.CheckboxColumn("Подтверждался"),
+                             "completed": st.column_config.CheckboxColumn("Наблюдение завершено"),
+                             "first_confirmation_at": st.column_config.TextColumn("Первое подтверждение · UTC"),
+                         })
         else:
             st.info("К этому моменту исходных кандидатов нет.")
         st.caption("low/high — минимум и максимум исторического окна до сигнала; они остаются неизменными. "
                    "Даты исходного окна указаны по закрытиям свечей UTC. Тени последующих свечей могут выходить за уровни; "
                    "выход из якоря проверяется по цене закрытия. Период наблюдения начинается с публикации кандидата. "
                    "Конец доступной истории сам по себе не означает завершение кандидата.")
+        st.caption("«Наблюдение завершено» не означает подтверждение консолидации. "
+                   "Если наблюдение завершено, а первое подтверждение отсутствует, кандидат завершён без подтверждения. "
+                   "Это окончание наблюдения, а не истечение заданного срока.")
         candidate_table = pd.DataFrame(candidate_export["boxes"])
         candidate_table["price_mode"] = result.metadata.get("price_mode", "raw")
         st.download_button("Кандидаты CSV", "\ufeff" + candidate_table.to_csv(index=False),
