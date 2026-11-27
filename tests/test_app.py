@@ -2,12 +2,50 @@
 from pathlib import Path
 from copy import deepcopy
 import json
+from io import BytesIO
 
 import pandas as pd
+from streamlit.delta_generator import DeltaGenerator
 from streamlit.dataframe_util import convert_arrow_bytes_to_pandas_df
 from streamlit.testing.v1 import AppTest
 
+from consolidation_detector import load_csv
+
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_upload_mode_offers_small_stock_and_continuous_csv_downloads(monkeypatch):
+    payloads = {}
+    original = DeltaGenerator.download_button
+
+    def capture(self, label, data, *args, **kwargs):
+        filename = kwargs.get('file_name', args[0] if args else None)
+        if filename and filename.endswith('_sample.csv'):
+            payloads[filename] = data
+        return original(self, label, data, *args, **kwargs)
+
+    monkeypatch.setattr(DeltaGenerator, 'download_button', capture)
+    app = AppTest.from_file(str(ROOT / 'streamlit_app.py'), default_timeout=60).run()
+    assert not app.exception
+    instrument = next(widget for widget in app.selectbox if widget.label.startswith('Инструмент'))
+    assert len(instrument.options) == 5
+    assert not payloads
+    next(widget for widget in app.radio if widget.label == 'Данные').set_value('Свой CSV').run()
+    assert not app.exception
+    assert set(payloads) == {'AAPL_15min_sample.csv', 'ES_continuous_15min_sample.csv'}
+    stock = load_csv(BytesIO(payloads['AAPL_15min_sample.csv']))
+    future = load_csv(BytesIO(payloads['ES_continuous_15min_sample.csv']))
+    assert len(stock) == len(future) == 160
+    assert stock.contract.unique().tolist() == ['AAPL']
+    assert future.contract.tolist() == ['ESU5'] * 80 + ['ESZ5'] * 80
+    for sample in (stock, future):
+        assert sample.available_at.is_monotonic_increasing
+        assert (sample.available_at > sample.time).all()
+    assert any('поле интервала можно оставить пустым' in caption.value for caption in app.caption)
+    mode = next(widget for widget in app.selectbox if widget.label == 'Тип ценового ряда')
+    mode.select('continuous').run()
+    assert not app.exception
+    assert mode.value == 'continuous'
 
 
 def test_bundled_examples_replay_and_scope_reset():

@@ -286,7 +286,20 @@ def main():
                 st.caption("600 исходных свечей на инструмент. Акции — регулярная сессия, фьючерсы — один контракт без склейки.")
         else:
             st.caption("CSV: time, available_at, open, high, low, close. Время с часовым поясом, цены положительные. "
-                       "Необязательные symbol, contract, segment, valid. Один инструмент за расчёт.")
+                       "Необязательные symbol, segment, valid. Для склеенного фьючерса нужен contract с реальными кодами контрактов. "
+                       "Для акции или отдельного ряда contract можно не указывать. Один инструмент за расчёт.")
+            st.caption("Небольшие примеры для загрузки: по 160 свечей, интервал 15 минут.")
+            samples = st.columns(2)
+            sample_directory = ROOT / "examples" / "upload"
+            samples[0].download_button("Акция · пример CSV",
+                (sample_directory / "AAPL_15min_sample.csv").read_bytes(),
+                "AAPL_15min_sample.csv", "text/csv")
+            samples[1].download_button("Склеенный фьючерс · пример CSV",
+                (sample_directory / "ES_continuous_15min_sample.csv").read_bytes(),
+                "ES_continuous_15min_sample.csv", "text/csv")
+            st.caption("Для AAPL выберите «Отдельные контракты / акция», для ES — «Склеенный фьючерс · сохранять историю». "
+                       "В ES уже согласованы цены, а contract отмечает переход ESU5 → ESZ5. "
+                       "В обоих файлах есть available_at — поле интервала можно оставить пустым.")
             upload = st.file_uploader(f"До {MAX_ROWS} строк и 2 МБ", type=["csv"])
             interval = st.text_input("Интервал, если нет available_at", placeholder="Например: 15min")
             price_mode = st.selectbox("Тип ценового ряда", ["raw", "continuous"],
