@@ -1,15 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1250 260" role="img" aria-labelledby="title desc">
-<title id="title">Одна математика v12 и два вида цены</title>
-<desc id="desc">Полные OHLC поступают в исходный CDF и неизменное подтверждение v12. Возраст фазы управляет появлением рамки. Рамка описывает Close; свечи или линия меняют только представление цены. CSV содержит только фазы, чьи рамки уже известны.</desc>
+<title id="title">От закрытых свечей к подтверждённой фазе</title>
+<desc id="desc">CDF оценивает прошлые окна OHLC. Проверка текущей геометрии подтверждает повторные колебания без сильного направления. Цвет показывает число последовательных подтверждений. По умолчанию на третьем подтверждении появляется рамка по Close; её значения доступны на графике и в CSV.</desc>
 <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L8,3 Z" fill="#64748b"/></marker></defs>
 <rect width="1250" height="260" rx="16" fill="#f8fafc"/>
 <g font-family="DejaVu Sans,Arial,sans-serif" fill="#0f172a">
-<text x="30" y="35" font-size="23" font-weight="bold">Неизменный v12 → подтверждённая фаза → рамка по Close</text>
+<text x="30" y="35" font-size="23" font-weight="bold">От закрытых свечей к подтверждённой фазе</text>
 <g fill="#edf3fa" stroke="#94a3b8"><rect x="25" y="65" width="220" height="125" rx="10"/><rect x="270" y="65" width="220" height="125" rx="10"/><rect x="515" y="65" width="220" height="125" rx="10"/></g>
 <rect x="760" y="65" width="220" height="125" rx="10" fill="#dcfce7" stroke="#0f766e"/>
 <rect x="1005" y="65" width="220" height="125" rx="10" fill="#e0f2f1" stroke="#0f766e"/>
-<g font-size="18" text-anchor="middle" font-weight="bold"><text x="135" y="96">Закрытые OHLC</text><text x="380" y="96">CDF tg12</text><text x="625" y="96">Подтверждение v12</text><text x="870" y="96">Возраст фазы</text><text x="1115" y="96">Просмотр и CSV</text></g>
+<g font-size="18" text-anchor="middle" font-weight="bold"><text x="135" y="96">Закрытые OHLC</text><text x="380" y="96">CDF tg12</text><text x="625" y="96">Текущая геометрия</text><text x="870" y="96">Возраст фазы</text><text x="1115" y="96">Просмотр и CSV</text></g>
 <g font-size="15" text-anchor="middle"><text x="135" y="128">UTC · contract</text><text x="135" y="153">raw / continuous</text><text x="135" y="176">доступность и качество</text><text x="380" y="128">8 компонент по 1/8</text><text x="380" y="153">5 исходных длин</text><text x="380" y="176">порог строго &gt; 0.45</text><text x="625" y="128">Повторяемость</text><text x="625" y="153">запрет направления</text><text x="625" y="176">два наблюдения</text><text x="870" y="128">1-й красный</text><text x="870" y="153">2-й жёлтый</text><text x="870" y="176">с 3-го рамка и ромб</text><text x="1115" y="128">Рамка min/max Close</text><text x="1115" y="153">свечи / линия Close</text><text x="1115" y="176">известные рамки</text></g>
 <g stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"><line x1="248" y1="128" x2="265" y2="128"/><line x1="493" y1="128" x2="510" y2="128"/><line x1="738" y1="128" x2="755" y2="128"/><line x1="983" y1="128" x2="1000" y2="128"/></g>
-<text x="30" y="231" font-size="16" fill="#475569">Рамка описывает закрытия. Open/high/low сохранены; хвосты и тела вне рамки не добавляют новых правил детектору.</text>
+<text x="30" y="231" font-size="16" fill="#475569">Границы рамки — min/max Close подтверждённых свечей; тела и тени могут выходить за них.</text>
 </g></svg>

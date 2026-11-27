@@ -120,12 +120,12 @@ h1{font-size:35px;line-height:1.2;letter-spacing:-1px;margin:0 0 24px}h2{font-si
                '<meta name="color-scheme" content="light"/>'
                '<title>Consolidation Detector · руководство</title><style>' + style + '</style></head><body>'
                '<header><div class="brand">Consolidation Detector</div>'
-               '<p>Математика v12, рамки по Close, два вида цены: свечи и линия Close.</p>'
-               '<a href="https://github.com/iuriikrot/consolidation-detector">Код и примеры на GitHub</a>'
-               ' · <a href="https://github.com/tg12/cdf">Исходный CDF: tg12/cdf</a></header>'
+               '<p>Как из OHLC-свечей получается сигнал консолидации: данные, расчёты и чтение графика.</p>'
+               '<a href="https://github.com/iuriikrot/consolidation-detector" target="_blank" rel="noopener noreferrer">Код и примеры на GitHub</a>'
+               ' · <a href="https://github.com/tg12/cdf" target="_blank" rel="noopener noreferrer">Исходный CDF: tg12/cdf</a></header>'
                '<div class="layout"><nav aria-label="Оглавление"><strong>Содержание</strong>' + navigation + '</nav><main>'
                + '\n'.join(out) + '</main></div><footer>Автономный файл: все иллюстрации встроены. '
-               'Руководство описывает фиксированный профиль v12. Синтетические схемы и реальные примеры подписаны отдельно.'
+               'Расчётный профиль: 12.0.0. Учебные схемы и реальные рыночные примеры подписаны отдельно.'
                '</footer></body></html>')
     (HERE / "guide.html").write_text(content, encoding="utf-8", newline="\n")
     print("Built docs/guide.html (" + str(len(content.encode())) + " bytes)")
