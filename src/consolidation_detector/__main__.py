@@ -1,0 +1,23 @@
+"""Local CSV-to-JSON command line; writes only the requested output file."""
+
+import argparse
+import json
+from pathlib import Path
+
+from . import analyze, load_csv
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("csv", type=Path)
+    parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--interval", help="Only needed if available_at is absent, e.g. 15min")
+    parser.add_argument("--as-of", help="Timezone-aware historical cutoff")
+    args = parser.parse_args()
+    result = analyze(load_csv(args.csv, interval=args.interval), as_of=args.as_of)
+    args.output.write_text(json.dumps(result.to_dict(), ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8")
+    print(f"Closed bars: {result.measurement['valid_rows']}; original calls: {result.measurement['actual_call_count']}")
+
+
+if __name__ == "__main__":
+    main()

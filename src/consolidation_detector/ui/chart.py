@@ -1,0 +1,338 @@
+"""Causal product projections over real, fully calculated contract prefixes.
+
+Display cropping never changes detector coverage or the original bar indices.
+The historical anchor is optional; only published consolidating closes are green.
+"""
+
+from decimal import Decimal
+from html import escape
+
+import altair as alt
+import pandas as pd
+
+from .validation import _coverage_states, _utc, closed_bars, coverage_for_case
+from .validation import COLORS, STATES
+from .projection import indexed_visible_states as visible_states
+
+
+def project_case(case, as_of, *, visible_start=None, visible_end=None, history_limit=300):
+    """Whitelist the closed prefix first, then crop prices and published states."""
+    if history_limit is not None and (isinstance(history_limit, bool)
+                                     or not isinstance(history_limit, int) or history_limit < 1):
+        raise ValueError("Число показываемых свечей должно быть положительным.")
+    past = visible_states(case["states"], case["bars"], as_of)
+    by_index = {item["idx"]: item for item in past}
+    phase_origins = {}
+    for item in past:
+        if item["state"] == "consolidating":
+            phase_origins.setdefault(item["phase_id"], item)
+    # Preserve exclusive API bounds finer than one microsecond. The frozen
+    # display helper returns Python datetimes, which would truncate end=close+1ns.
+    if visible_start is not None: _utc(visible_start)
+    if visible_end is not None: _utc(visible_end)
+    start = pd.Timestamp(visible_start).tz_convert("UTC") if visible_start is not None else None
+    end = pd.Timestamp(visible_end).tz_convert("UTC") if visible_end is not None else None
+    closed = closed_bars(case["bars"], as_of)
+    all_by_index = {bar["index"]: bar for bar in closed}
+    bars = [bar for bar in closed
+            if (start is None or pd.Timestamp(bar["available_at"]) >= start)
+            and (end is None or pd.Timestamp(bar["available_at"]) < end)]
+    if history_limit is not None:
+        bars = bars[-history_limit:]
+    states = [by_index[bar["index"]] for bar in bars]
+    statuses = _coverage_states(bars, coverage_for_case(case))
+    phases = []
+    for state, status in zip(states, statuses):
+        if state["state"] != "consolidating" or status != "calculated":
+            continue
+        if (phases and phases[-1]["phase_id"] == state["phase_id"]
+                and phases[-1]["episode_id"] == state["episode_id"]
+                and phases[-1]["end_idx"] + 1 == state["idx"]):
+            phases[-1].update(end_idx=state["idx"], end_available_at=state["available_at"])
+        else:
+            origin = phase_origins[state["phase_id"]]
+            lookback = origin["current_lookback"]
+            witness_index = origin["idx"] - lookback + 1
+            phases.append({
+                "product": case["product"], "contract": case.get("contract", ""),
+                "case_id": case["id"], "stream_id": case.get("stream_id", case["id"]),
+                "episode_id": state["episode_id"], "phase_id": state["phase_id"],
+                "candidate_known_at": state["candidate_known_at"],
+                "first_confirmation_at": state["first_confirmation_at"],
+                "phase_known_at": state["phase_known_at"],
+                "start_idx": state["idx"], "end_idx": state["idx"],
+                "start_available_at": state["available_at"], "end_available_at": state["available_at"],
+                "anchor_low": state["anchor_low"], "anchor_high": state["anchor_high"],
+                "phase_band_low": origin["current_low"], "phase_band_high": origin["current_high"],
+                "phase_lookback": lookback,
+                "witness_start_time": all_by_index[witness_index]["time"],
+            })
+    for phase in phases:
+        phase["confirmed_closes"] = phase["end_idx"] - phase["start_idx"] + 1
+    return {"bars": bars, "states": states, "phases": phases, "coverage": statuses,
+            "current": states[-1] if states else None}
+
+
+def compose_view(cases, as_of, *, visible_start=None, visible_end=None, history_limit=300):
+    """Compose contracts without sharing anchors, phases, or source coordinates."""
+    if history_limit is not None and (isinstance(history_limit, bool)
+                                     or not isinstance(history_limit, int) or history_limit < 1):
+        raise ValueError("Число показываемых свечей должно быть положительным.")
+    rows, phases, offset = [], [], 0
+    for case in sorted(cases, key=lambda item: (_utc(item["bars"][0]["available_at"]), item["id"])):
+        projected = project_case(case, as_of, visible_start=visible_start,
+                                 visible_end=visible_end, history_limit=None)
+        for bar, state, status in zip(projected["bars"], projected["states"], projected["coverage"]):
+            bar = {**bar, "index": bar["index"] + offset, "source_index": bar["index"],
+                   "case_id": case["id"], "contract": case.get("contract", "")}
+            state = {**state, "idx": state["idx"] + offset, "case_id": case["id"],
+                     "contract": case.get("contract", "")}
+            for key in ("seed_start_idx", "seed_end_idx"):
+                if state.get(key) is not None:
+                    state[key] += offset
+            rows.append((bar, state, status))
+        for phase in projected["phases"]:
+            phases.append({**phase, "source_start_idx": phase["start_idx"],
+                           "source_end_idx": phase["end_idx"],
+                           "start_idx": phase["start_idx"] + offset,
+                           "end_idx": phase["end_idx"] + offset})
+        offset += len(case["bars"])
+    rows.sort(key=lambda row: _utc(row[0]["available_at"]))
+    if any(_utc(left[0]["available_at"]) >= _utc(right[0]["available_at"])
+           for left, right in zip(rows, rows[1:])):
+        raise ValueError("Контрактные участки содержат повторяющиеся закрытия.")
+    return crop_view({"bars": [row[0] for row in rows], "states": [row[1] for row in rows],
+                      "coverage": [row[2] for row in rows], "phases": phases,
+                      "current": rows[-1][1] if rows else None}, history_limit)
+
+
+def crop_view(view, history_limit):
+    """Crop an already validated causal projection without validating it twice."""
+    if history_limit is not None and (isinstance(history_limit, bool)
+                                     or not isinstance(history_limit, int) or history_limit < 1):
+        raise ValueError("Число показываемых свечей должно быть положительным.")
+    rows = list(zip(view["bars"], view["states"], view["coverage"]))
+    if history_limit is not None:
+        rows = rows[-history_limit:]
+    by_index = {bar["index"]: bar for bar, _, _ in rows}
+    clipped = []
+    for phase in view["phases"]:
+        indices = [index for index in by_index if phase["start_idx"] <= index <= phase["end_idx"]]
+        if not indices:
+            continue
+        first, last = min(indices), max(indices)
+        clipped.append({**phase, "start_idx": first, "end_idx": last,
+                        "source_start_idx": by_index[first]["source_index"],
+                        "source_end_idx": by_index[last]["source_index"],
+                        "start_available_at": by_index[first]["available_at"],
+                        "end_available_at": by_index[last]["available_at"],
+                        "confirmed_closes": len(indices)})
+    clipped.sort(key=lambda phase: _utc(phase["start_available_at"]))
+    return {"bars": [row[0] for row in rows], "states": [row[1] for row in rows],
+            "coverage": [row[2] for row in rows], "phases": clipped,
+            "current": rows[-1][1] if rows else None}
+
+
+def price_precision(view):
+    return max(2, min(10, max(-Decimal(str(bar[key])).as_tuple().exponent
+                             for bar in view["bars"] for key in ("open", "high", "low", "close"))))
+
+
+def interactive_chart(view, *, show_candidates=False):
+    """A local Vega-Lite chart over whitelisted causal rows, with x pan/zoom."""
+    if not view["bars"]:
+        raise ValueError("Нет закрытых свечей.")
+    precision = price_precision(view)
+    number_format = f".{precision}f"
+    cell_width = max(.05, min(12., 900 / len(view["bars"])))
+    rows, confirmed, anchors, boundaries = [], [], [], []
+    for position, (bar, state, status) in enumerate(zip(view["bars"], view["states"], view["coverage"])):
+        row = {key: bar[key] for key in ("open", "high", "low", "close", "time", "available_at")}
+        # Vega converts the temporal x field to milliseconds. Keep a separate
+        # nominal label so hover text preserves the real readable UTC clock.
+        row["available_at_label"] = str(bar["available_at"])
+        row.update(contract=bar.get("contract", ""), state=STATES[state["state"]],
+                   state_code=state["state"], calculated=status == "calculated",
+                   body_low=min(bar["open"], bar["close"]), body_high=max(bar["open"], bar["close"]),
+                   up=bar["close"] >= bar["open"],
+                   first_confirmation_at=state["first_confirmation_at"],
+                   phase_known_at=state["phase_known_at"], phase_id=state["phase_id"],
+                   state_color=(COLORS[state["state"]] if status == "calculated" and
+                                (show_candidates or state["state"] == "consolidating") else "#eef2f6"))
+        rows.append(row)
+        if state["state"] == "consolidating" and status == "calculated":
+            confirmed.append({"available_at": bar["available_at"], "available_at_label": str(bar["available_at"]),
+                              "phase_known_at": state["phase_known_at"],
+                              "first_confirmation_at": state["first_confirmation_at"],
+                              "phase_id": state["phase_id"], "contract": bar.get("contract", "")})
+        if show_candidates and state["episode_id"] is not None:
+            anchors.append({"available_at": bar["available_at"],
+                            "anchor_low": state["anchor_low"], "anchor_high": state["anchor_high"],
+                            "candidate_known_at": state["candidate_known_at"]})
+        if position and bar.get("case_id") != view["bars"][position - 1].get("case_id"):
+            boundaries.append({"available_at": bar["available_at"], "contract": bar.get("contract", "")})
+    tooltip = [alt.Tooltip("contract:N", title="Контракт"),
+               alt.Tooltip("available_at_label:N", title="Закрытие UTC"),
+               *[alt.Tooltip(f"{key}:Q", title=key.upper(), format=number_format)
+                 for key in ("open", "high", "low", "close")],
+               alt.Tooltip("state:N", title="Состояние"),
+               alt.Tooltip("first_confirmation_at:N", title="Первое подтверждение UTC"),
+               alt.Tooltip("phase_known_at:N", title="Фаза известна с UTC")]
+    base = alt.Chart().encode(
+        x=alt.X("available_at:T", title="Закрытие свечи · UTC", scale=alt.Scale(type="utc"),
+                axis=alt.Axis(format="%d.%m %H:%M", labelOverlap=True)), tooltip=tooltip)
+    colors = alt.condition(alt.datum.up, alt.value("#334155"), alt.value("#9f1239"))
+    wick = base.mark_rule().encode(y=alt.Y("low:Q", title="Исходная цена", scale=alt.Scale(zero=False),
+                                          axis=alt.Axis(format=number_format)),
+                                   y2="high:Q", color=colors)
+    bodies = base.mark_bar(size=max(.4, min(12., 800 / len(rows)))).encode(
+        y=alt.Y("body_low:Q", title="Исходная цена", scale=alt.Scale(zero=False),
+                axis=alt.Axis(format=number_format)), y2="body_high:Q", color=colors)
+    green = alt.Chart(alt.Data(values=confirmed)).mark_rect(color="#0f766e", opacity=.12, width=cell_width).encode(
+        x=alt.X("available_at:T", scale=alt.Scale(type="utc")),
+        tooltip=[alt.Tooltip("available_at_label:N", title="Подтверждённое закрытие UTC"),
+                 alt.Tooltip("phase_known_at:N", title="Фаза известна с UTC")])
+    layers = [green]
+    if anchors:
+        layers.append(alt.Chart(alt.Data(values=anchors)).mark_rect(
+            fillOpacity=0, stroke="#64748b", strokeDash=[4, 3], strokeOpacity=.5, width=cell_width).encode(
+                x=alt.X("available_at:T", scale=alt.Scale(type="utc")),
+                y=alt.Y("anchor_low:Q", scale=alt.Scale(zero=False)), y2="anchor_high:Q",
+                tooltip=[alt.Tooltip("candidate_known_at:N", title="CDF-кандидат опубликован UTC")]))
+    layers.extend([wick, bodies])
+    if boundaries:
+        layers.append(alt.Chart(alt.Data(values=boundaries)).mark_rule(
+            color="#64748b", strokeDash=[3, 4]).encode(
+                x=alt.X("available_at:T", scale=alt.Scale(type="utc")),
+                tooltip=[alt.Tooltip("contract:N", title="Новый контрактный участок")]))
+    pan_zoom = alt.selection_interval(name="cdf_pan_zoom", bind="scales", encodings=["x"])
+    candles = alt.layer(*layers).properties(height=380).add_params(pan_zoom)
+    timeline = alt.Chart().mark_rect(width=cell_width).encode(
+        x=alt.X("available_at:T", title="UTC", scale=alt.Scale(type="utc")),
+        color=alt.Color("state_color:N", scale=None, legend=None), tooltip=tooltip).properties(height=24)
+    # Streamlit's generic nested-composition fallback uses ``pad`` and assigns
+    # the full container width to each plotting area. Axes then overflow that
+    # width. Our two vertically stacked views share one x scale and have no
+    # horizontal/faceted composition: native fit-x includes those decorations
+    # in the available width while retaining both views and the x interaction.
+    return alt.vconcat(candles, timeline, spacing=4, data=alt.Data(values=rows)).properties(
+        autosize=alt.AutoSizeParams(type="fit-x", contains="padding", resize=True),
+    ).resolve_scale(x="shared").configure_view(stroke=None)
+
+
+def render_product_chart(view, *, show_candidates=False):
+    """Render every requested close, including an uncapped all-history view."""
+    bars, states = view["bars"], view["states"]
+    if not bars:
+        raise ValueError("На выбранный момент в интервале нет закрытых свечей.")
+    low, high = min(bar["low"] for bar in bars), max(bar["high"] for bar in bars)
+    padding = max((high - low) * .06, abs(high) * .0001, .00001)
+    precision = price_precision(view)
+    low, high = low - padding, high + padding
+    y = lambda price: 412 - (price - low) / (high - low) * 382
+    step = 1086 / len(bars)
+    offsets = {bar["index"]: position for position, bar in enumerate(bars)}
+    markup = [
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 480" '
+        'role="img" aria-label="Исходные OHLC и подтверждённые состояния" '
+        'style="width:100%;height:auto;background:#f8fafc;border-radius:8px">',
+        '<style>text{font-family:system-ui,sans-serif;fill:#475569;font-size:12px}</style>',
+    ]
+    for level in range(5):
+        price = low + (high - low) * level / 4
+        position = y(price)
+        markup.append(f'<line x1="90" x2="1176" y1="{position:.2f}" y2="{position:.2f}" '
+                      'stroke="#e2e8f0"/>')
+        markup.append(f'<text x="82" y="{position + 4:.2f}" text-anchor="end">{price:.{precision}f}</text>')
+    for position, status in enumerate(view["coverage"]):
+        if status != "calculated":
+            label = "Прогрев" if status == "warmup" else "Не рассчитано"
+            markup.append(f'<g class="coverage-{status}"><title>{label}</title>'
+                          f'<rect x="{90 + position * step:.2f}" y="30" width="{step + .02:.2f}" '
+                          'height="382" fill="#cbd5e1" fill-opacity="0.22"/></g>')
+    if show_candidates:
+        anchors = {}
+        for state in states:
+            if state["episode_id"] is not None:
+                anchors.setdefault((state.get("case_id"), state["episode_id"]), state)
+        for identifier, state in anchors.items():
+            positions = [offsets[item["idx"]] for item in states
+                         if (item.get("case_id"), item["episode_id"]) == identifier]
+            # The gray band starts at the first published state in this view;
+            # its historical seed does not become a signal in the past.
+            left, right = min(positions), max(positions)
+            title = f"Исходный CDF-якорь; опубликован {state['candidate_known_at']}"
+            markup.append(f'<g class="raw-anchor"><title>{escape(title)}</title>'
+                          f'<rect x="{90 + left * step:.2f}" y="{y(state["anchor_high"]):.2f}" '
+                          f'width="{(right - left + 1) * step:.2f}" '
+                          f'height="{max(y(state["anchor_low"]) - y(state["anchor_high"]), .5):.2f}" '
+                          'fill="none" stroke="#64748b" stroke-dasharray="4 3"/></g>')
+    for phase in view["phases"]:
+        title = (f"Подтверждено: {phase['start_available_at']} — {phase['end_available_at']} | "
+                 f"Фаза известна с {phase['phase_known_at']}")
+        markup.append(f'<g class="confirmed-phase" data-start-idx="{phase["start_idx"]}" '
+                      f'data-end-idx="{phase["end_idx"]}"><title>{escape(title)}</title>'
+                      f'<rect x="{90 + offsets[phase["start_idx"]] * step:.2f}" y="30" '
+                      f'width="{(phase["end_idx"] - phase["start_idx"] + 1) * step:.2f}" '
+                      'height="382" fill="#0f766e" fill-opacity="0.12"/></g>')
+    for position, bar in enumerate(bars):
+        x = 90 + (position + .5) * step
+        color = "#334155" if bar["close"] >= bar["open"] else "#9f1239"
+        title = (f"{bar.get('contract', '')} | {bar['time']} | закрытие {bar['available_at']} | "
+                 f"O {bar['open']} H {bar['high']} L {bar['low']} C {bar['close']}")
+        top, bottom = sorted((y(bar["open"]), y(bar["close"])))
+        width = max(step * .65, .2)
+        markup.append(f'<g class="candle"><title>{escape(title)}</title>'
+                      f'<line x1="{x:.2f}" x2="{x:.2f}" y1="{y(bar["high"]):.2f}" '
+                      f'y2="{y(bar["low"]):.2f}" stroke="{color}" stroke-width="0.8"/>'
+                      f'<rect x="{x - width / 2:.2f}" y="{top:.2f}" width="{width:.2f}" '
+                      f'height="{max(bottom - top, .7):.2f}" fill="{color}"/></g>')
+        if position and bar.get("case_id") != bars[position - 1].get("case_id"):
+            markup.append(f'<g class="contract-boundary"><title>Новый контрактный участок: '
+                          f'{escape(str(bar.get("contract", "")))}</title>'
+                          f'<line x1="{90 + position * step:.2f}" x2="{90 + position * step:.2f}" '
+                          'y1="30" y2="412" stroke="#64748b" stroke-dasharray="3 4"/></g>')
+    for position in sorted({0, len(bars) // 2, len(bars) - 1}):
+        stamp = _utc(bars[position]["available_at"])
+        anchor = "start" if position == 0 else "end" if position == len(bars) - 1 else "middle"
+        markup.append(f'<text x="{90 + (position + .5) * step:.2f}" y="438" '
+                      f'text-anchor="{anchor}">{stamp:%d.%m.%Y %H:%M}</text>')
+    markup.append('<text x="90" y="464">UTC · исходные цены OHLC · зелёный: подтверждённые закрытия</text></svg>')
+    return "".join(markup)
+
+
+def render_product_timeline(view, *, show_candidates=False):
+    bars, states = view["bars"], view["states"]
+    if not bars:
+        raise ValueError("Нет закрытых свечей.")
+    step = 1086 / len(bars)
+    markup = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 104" '
+              'role="img" aria-label="Опубликованные состояния по закрытиям" '
+              'style="width:100%;height:auto;background:#f8fafc;border-radius:8px">',
+              '<style>text{font-family:system-ui,sans-serif;fill:#475569;font-size:12px}</style>',
+              '<text x="90" y="18">Подтверждённые состояния на закрытиях</text>']
+    for position, (state, status) in enumerate(zip(states, view["coverage"])):
+        color = (COLORS[state["state"]] if status == "calculated" and
+                 (show_candidates or state["state"] == "consolidating") else "#eef2f6")
+        title = f"{state['available_at']} | {STATES[state['state']]}"
+        markup.append(f'<g class="state-cell state-{state["state"]}"><title>{escape(title)}</title>'
+                      f'<rect x="{90 + position * step:.2f}" y="28" width="{step + .02:.2f}" '
+                      f'height="26" fill="{color}"/></g>')
+    dates = {bar["available_at"]: position for position, bar in enumerate(bars)}
+    markers = set()
+    for state in states:
+        for field, label, color in (("first_confirmation_at", "Первое подтверждение", "#0f766e"),
+                                    ("candidate_known_at", "CDF-кандидат", "#64748b")):
+            if field == "candidate_known_at" and not show_candidates:
+                continue
+            stamp = state[field]
+            key = state["episode_id"], field
+            if stamp not in dates or key in markers:
+                continue
+            markers.add(key)
+            x = 90 + (dates[stamp] + .5) * step
+            markup.append(f'<g class="state-marker {field}"><title>{label}: {escape(stamp)}</title>'
+                          f'<line x1="{x:.2f}" x2="{x:.2f}" y1="24" y2="82" '
+                          f'stroke="{color}" stroke-width="2"/></g>')
+    markup.append('</svg>')
+    return "".join(markup)

@@ -1,0 +1,275 @@
+{
+  "schema_version": 1,
+  "profile": "v12",
+  "purpose": "Documentation of one fixed profile; scores are heuristic, not probabilities.",
+  "parameters": [
+    {
+      "parameter": "Порог исходного балла",
+      "default": 0.45,
+      "rule": "score > 0.45; equality rejected"
+    },
+    {
+      "parameter": "Веса компонентов",
+      "default": "8 × 0.125",
+      "rule": "score=sum(8 components)/8"
+    },
+    {
+      "parameter": "Длины исходного CDF",
+      "default": [
+        8,
+        12,
+        20,
+        32,
+        50
+      ],
+      "rule": "Adjacent configured pairs only:8/12,12/20,20/32,32/50"
+    },
+    {
+      "parameter": "Прогрев",
+      "default": "max(40,L) preceding bars",
+      "rule": "first decision index i=max(40,L), plus current publication candle"
+    },
+    {
+      "parameter": "История для сопоставления",
+      "default": "up to8L before seed",
+      "rule": "not enforced minimum warmup; full dependency conservative9L+59, max509"
+    },
+    {
+      "parameter": "Стойкость исходной пары",
+      "default": 2,
+      "rule": "same adjacent pair strictly passes at2 consecutive closes"
+    },
+    {
+      "parameter": "Текущая геометрия",
+      "default": "L=8..50 inclusive",
+      "rule": "current window includes already closed i"
+    },
+    {
+      "parameter": "Наличие движения",
+      "default": true,
+      "rule": "wick width>0 AND(q90-q10)>0 AND close path length>0"
+    },
+    {
+      "parameter": "Повторяемость: эффективность",
+      "default": 0.5,
+      "rule": "efficiency <= 0.5; equality accepted"
+    },
+    {
+      "parameter": "Повторяемость: переходы между краями",
+      "default": 3,
+      "rule": "edge_legs >= 3; boundaries close<=q25 or close>=q75 inclusive"
+    },
+    {
+      "parameter": "Повторяемость: сдвиг центра",
+      "default": 0.5,
+      "rule": "center_shift <= 0.5; equality accepted"
+    },
+    {
+      "parameter": "Направление: эффективность",
+      "default": "2/3",
+      "rule": "efficiency >= 2/3; equality accepted"
+    },
+    {
+      "parameter": "Направление: линейность",
+      "default": 0.8,
+      "rule": "R² >= 0.80; equality accepted; also has_motion"
+    },
+    {
+      "parameter": "Короткое направление",
+      "default": 8,
+      "rule": "8 closes OR8 body midpoints(open+close)/2; nested close-direction suffix lengths8..witnessL veto that witness"
+    },
+    {
+      "parameter": "Допуск по ценовой границе",
+      "default": 0,
+      "rule": "low <= close <= high inclusive; high/low wick excursion alone does not stop anchor; no ATR/tick padding"
+    },
+    {
+      "parameter": "Стойкость текущего подтверждения",
+      "default": 2,
+      "rule": "compatible consecutive eligible proofs, rolling sameL or growing same start L-1→L; first confirmation shares stable original bracketing pair"
+    },
+    {
+      "parameter": "Цвета по возрасту подтверждения",
+      "default": {
+        "red": "1..2",
+        "yellow": "3..4",
+        "green": "age>=5"
+      },
+      "rule": "Default yellow_from3, green_from5; display only, not confidence/warmup"
+    },
+    {
+      "parameter": "Численная защита деления",
+      "default": 1e-10,
+      "rule": "epsilon in ratios; not price-bound tolerance"
+    },
+    {
+      "parameter": "Точность разложения исходного балла",
+      "default": 1e-12,
+      "rule": "abs(reconstructed-original)<=1e-12; rel_tol0"
+    }
+  ],
+  "strictness": {
+    "raw_score": "strict >",
+    "repeated_efficiency": "inclusive <=",
+    "edge_legs": "inclusive >=",
+    "center_shift": "inclusive <=",
+    "direction_efficiency": "inclusive >=",
+    "direction_r_squared": "inclusive >=",
+    "price_band": "inclusive low <= close <= high"
+  },
+  "context": {
+    "lookbacks": [
+      8,
+      12,
+      20,
+      32,
+      50
+    ],
+    "minimum_preceding_bars": {
+      "8": 40,
+      "12": 40,
+      "20": 40,
+      "32": 40,
+      "50": 50
+    },
+    "matching_history_before_seed": "up to 8L",
+    "conservative_full_dependency_previous_bars": {
+      "8": 131,
+      "12": 167,
+      "20": 239,
+      "32": 347,
+      "50": 509
+    },
+    "attention_features": [
+      "hl_range_pct",
+      "oc_range_pct",
+      "vol_ratio_20",
+      "trend_strength_5",
+      "trend_strength_20",
+      "hurst_20",
+      "rsi_5",
+      "rsi_20",
+      "body_to_range_ratio",
+      "wick_balance",
+      "sutte_signal",
+      "sutte_conviction",
+      "minute_sin",
+      "minute_cos",
+      "dow_sin",
+      "dow_cos"
+    ],
+    "attention_similarity_weights": [
+      1.1,
+      0.9,
+      1.3,
+      0.85,
+      1.1,
+      1.25,
+      0.7,
+      0.85,
+      1.1,
+      1.0,
+      1.15,
+      1.05,
+      0.5,
+      0.5,
+      0.35,
+      0.35
+    ]
+  },
+  "display": {
+    "yellow_from": 3,
+    "green_from": 5,
+    "changes_calculation": false
+  },
+  "component_constants": {
+    "weights": {
+      "contraction": 0.125,
+      "range": 0.125,
+      "position": 0.125,
+      "hurst": 0.125,
+      "attention": 0.125,
+      "periodic": 0.125,
+      "scale": 0.125,
+      "sutte": 0.125
+    },
+    "extra_normalization": {
+      "components": [
+        "attention",
+        "periodic",
+        "scale",
+        "sutte"
+      ],
+      "offset": 0.3,
+      "divisor": 0.5,
+      "clip": [
+        0,
+        1
+      ],
+      "neutral_raw_0_5_normalizes_to": 0.4
+    },
+    "min_bars": 5,
+    "range_multiple": 2.0,
+    "hurst": {
+      "window": 20,
+      "lags": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "full_reward_at_or_below": 0.5,
+      "zero_reward_at_or_above": 0.7,
+      "fallback": 0.5
+    },
+    "analogs": {
+      "history_before_seed_max_L": 8,
+      "attention_neighbors": 12,
+      "attention_temperature": 0.35,
+      "periodic_neighbors": 8,
+      "periodic_temperature": 0.2,
+      "scaled_feature_clip": [
+        -5,
+        5
+      ],
+      "periodic_weights": [
+        1,
+        1,
+        0.8,
+        0.8
+      ],
+      "missing_raw_elements": "replace by zero before robust centering and scaling; normalized missing elements need not equal zero"
+    },
+    "local_ar": {
+      "minimum_training_closes": 10,
+      "maximum_lags": 3,
+      "intercept": true,
+      "training": "seed.close[:-1]",
+      "fallback": "previous close",
+      "error_range_multiple": 0.75
+    },
+    "sutte": {
+      "rolling_window": 3,
+      "minimum_rolling_observations": 2,
+      "direction_threshold": 0.02,
+      "raw_weights": [
+        0.4,
+        0.3,
+        0.3
+      ],
+      "raw_fallback_for_L_below": 10
+    }
+  },
+  "raw_admission": {
+    "selection": "longest eligible supported length; try shorter when longer is inadmissible",
+    "seed_start": "strictly after the previous episode last accepted observation",
+    "publication_close": "inside inclusive original seed low/high",
+    "replacement_on_stop_close": false
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "timeframe": "15min",
+  "timezone": "UTC",
+  "price_mode": "unadjusted",
+  "rows_per_file": 600,
+  "columns": [
+    "time",
+    "available_at",
+    "symbol",
+    "contract",
+    "open",
+    "high",
+    "low",
+    "close"
+  ],
+  "availability": "Nominal full candle close; not historical receipt time",
+  "selection": "First eligible rows from 2025-10-01; no signal or score selection",
+  "original_detector_calls": 0,
+  "files": [
+    {
+      "file": "AAPL_15min.csv",
+      "asset_class": "stock",
+      "symbol": "AAPL",
+      "contract": "AAPL",
+      "rows": 600,
+      "first_bar_start": "2025-10-01T13:30:00Z",
+      "last_bar_close": "2025-11-03T15:00:00Z",
+      "bytes": 69825,
+      "sha256": "38aa25949fb5c5dc8c598983a18158b9b1b353077b7a9e37a1a54c9f0d0ca20c",
+      "session": "regular stock session"
+    },
+    {
+      "file": "MSFT_15min.csv",
+      "asset_class": "stock",
+      "symbol": "MSFT",
+      "contract": "MSFT",
+      "rows": 600,
+      "first_bar_start": "2025-10-01T13:30:00Z",
+      "last_bar_close": "2025-11-03T15:00:00Z",
+      "bytes": 72665,
+      "sha256": "b6248997b0d9765c311ce72558f93525b35723256e38bb95c4dc8a0bf65cc44f",
+      "session": "regular stock session"
+    },
+    {
+      "file": "ESZ5_15min.csv",
+      "asset_class": "future",
+      "symbol": "ES",
+      "contract": "ESZ5",
+      "rows": 600,
+      "first_bar_start": "2025-10-01T00:00:00Z",
+      "last_bar_close": "2025-10-09T12:00:00Z",
+      "bytes": 46867,
+      "sha256": "bf30961e3a07bc4a785ee18ac0ffea982f412dd8e8681c4da7a06b293a5d9850",
+      "session": "all observed contract trading hours"
+    },
+    {
+      "file": "NQZ5_15min.csv",
+      "asset_class": "future",
+      "symbol": "NQ",
+      "contract": "NQZ5",
+      "rows": 600,
+      "first_bar_start": "2025-10-01T00:00:00Z",
+      "last_bar_close": "2025-10-09T12:00:00Z",
+      "bytes": 49169,
+      "sha256": "0528db6492eb6a595dc9bdc98787d49dc1f8142fe84b4d1650bf47a04f1d9cf4",
+      "session": "all observed contract trading hours"
+    }
+  ]
+}

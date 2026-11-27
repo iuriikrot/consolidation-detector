@@ -1,0 +1,2 @@
+# Streamlit Community Cloud installs this file from the repository root.
+-e .[app]

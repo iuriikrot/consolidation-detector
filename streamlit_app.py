@@ -1,0 +1,248 @@
+"""Public standalone OHLC demonstration. No account or backend credentials."""
+from __future__ import annotations
+
+import gzip
+import hashlib
+import io
+import json
+from pathlib import Path
+import threading
+
+import pandas as pd
+import streamlit as st
+
+from consolidation_detector import AnalysisResult, analyze, load_csv
+from consolidation_detector.api import _matrix_values, implementation_hash, json_safe
+from consolidation_detector.ui import (
+    build_traffic, compose_view, interactive_traffic_chart,
+    observation_summary, render_traffic_chart, render_traffic_timeline,
+)
+
+ROOT = Path(__file__).resolve().parent
+MAX_ROWS = 1000
+MAX_BYTES = 2 * 1024 * 1024
+LABELS = {"inactive": "Нет активного кандидата", "forming": "Формируется",
+          "consolidating": "Консолидация подтверждается", "directional_inside": "Направленное движение",
+          "uncertain": "Подтверждение приостановлено", "ended": "Наблюдение завершено"}
+
+
+@st.cache_resource
+def calculation_lock():
+    # One calculation per process; private uploaded results stay in session_state.
+    return threading.Lock()
+
+
+def bundled_result(path, data):
+    """Only trusted bundled JSON with exact file/code hashes may bypass scoring."""
+    folder = ROOT / "examples" / "results"
+    if not (folder / "manifest.json").exists():
+        return None
+    manifest = json.loads((folder / "manifest.json").read_text())
+    record = next((r for r in manifest["examples"] if r["file"] == path.name), None)
+    if record is None or record["input_sha256"] != hashlib.sha256(path.read_bytes()).hexdigest():
+        return None
+    raw = (folder / record["result"]).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != record["result_sha256"]:
+        return None
+    saved = json.loads(gzip.decompress(raw))
+    if saved["metadata"]["implementation_sha256"] != implementation_hash():
+        return None
+    cases = saved["cases"]
+    matrix = pd.DataFrame(saved["scores"])
+    events = pd.DataFrame([event for case in cases for event in case["events"]])
+    return AnalysisResult(data, matrix, [s for case in cases for s in case["states"]],
+                          events, pd.DataFrame(), saved["measurement"], cases, saved["metadata"])
+
+
+def explain_close(result, bar):
+    case = next(case for case in result.cases if case["id"] == bar["case_id"])
+    index = bar["source_index"]
+    subset = result.scores.loc[(result.scores.case_id == case["id"]) & (result.scores.decision_idx == index)]
+    st.write("Исходный CDF оценивает предыдущие свечи. Текущая свеча входит в проверку геометрии и публикует результат на своём закрытии.")
+    if subset.empty:
+        st.info("На этой свече ещё нет исходных оценок: идёт прогрев.")
+        return
+    columns = ["lookback", "original_score", "status"] + [c for c in subset if c.startswith("component_")]
+    st.dataframe(subset[columns], hide_index=True, width="stretch")
+    st.caption("Оценки длин 8 / 12 / 20 / 32 / 50 сравниваются с фиксированным порогом > 0,45. Это не вероятность.")
+    state = case["states"][index]
+    st.json({key: state.get(key) for key in (
+        "state", "reason", "candidate_known_at", "first_confirmation_at", "phase_known_at",
+        "current_lookback", "witness_start_idx", "witness_predecessor", "local_direction",
+        "raw_supported_lookbacks", "repeated_lookbacks", "nested_directional_lookbacks")}, expanded=True)
+    if st.button("Показать проверки геометрии всех окон", key=f"geometry-{result.metadata['run_id']}-{case['id']}-{index}"):
+        from consolidation_detector.core.policy import derive_product_policy
+        frame = pd.DataFrame(case["bars"])
+        frame["available_at"] = pd.to_datetime(frame["available_at"], utc=True)
+        matrix = result.scores.loc[result.scores.case_id == case["id"]]
+        values = _matrix_values(frame, matrix)
+        with st.spinner("Проверяем только уже закрытый префикс…"):
+            derived = derive_product_policy(frame.iloc[:index+1], values[:index+1],
+                                             frame.available_at.iloc[:index+1],
+                                             as_of=bar["available_at"], stream_id=case["stream_id"])
+        details = derived["evidence"].query("idx == @index")
+        fields = ["lookback", "efficiency", "edge_legs", "center_shift", "r_squared",
+                  "current_repeated", "prior_band_inside", "nested_direction_veto",
+                  "single_eligible", "rolling_compatible", "growing_compatible", "qualified"]
+        st.dataframe(details[fields], hide_index=True, width="stretch")
+
+
+def draw_result(result):
+    cases = result.cases
+    if not cases:
+        st.info("Пригодных закрытых свечей нет.")
+        return
+    contracts = list(dict.fromkeys(case["contract"] for case in cases))
+    contract = st.selectbox("Контракт / участок", ["Все участки", *contracts]) if len(contracts) > 1 else "Все участки"
+    chosen = cases if contract == "Все участки" else [case for case in cases if case["contract"] == contract]
+    dates = sorted({bar["available_at"] for case in chosen for bar in case["bars"]}, key=pd.Timestamp)
+    scope = (result.metadata["run_id"], contract, st.session_state.get("calculation_serial", 0))
+    if st.session_state.get("replay_scope") != scope:
+        st.session_state.replay_scope = scope
+        st.session_state.replay_generation = st.session_state.get("replay_generation", 0) + 1
+    generation = st.session_state.replay_generation
+    position = st.slider("Исторический момент · закрытие свечи", 0, len(dates)-1, len(dates)-1,
+                         key=f"replay-{generation}") if len(dates) > 1 else 0
+    as_of = dates[position]
+    st.caption(f"Доступно на {pd.Timestamp(as_of):%d.%m.%Y %H:%M} UTC · свеча {position+1}/{len(dates)}")
+    settings = st.columns([2, 1])
+    history = settings[0].select_slider("Свечей на графике", options=[80, 150, 300, 600, "Все"], value=300)
+    calendar_axis = settings[1].checkbox("Календарная ось", value=False)
+    with st.expander("Цвета и диагностика"):
+        cols = st.columns(2)
+        yellow = int(cols[0].number_input("Жёлтый с подтверждения №", 2, 49, 3))
+        green = int(cols[1].number_input("Зелёный с подтверждения №", 3, 50, 5))
+        candidates = st.checkbox("Показывать исходные CDF-якоря", False)
+        st.caption("Возраст — число подтверждений подряд. Изменение цветов не меняет расчёт детектора.")
+    if green <= yellow:
+        st.info("Зелёная стадия должна начинаться позже жёлтой.")
+        return
+    view = compose_view(chosen, as_of, history_limit=None if history == "Все" else history)
+    traffic = build_traffic(chosen, as_of, view, yellow_from=yellow, green_from=green)
+    observation = observation_summary(view, traffic)
+    current = view["current"]
+    if view["coverage"][-1] == "warmup":
+        st.info("Прогрев: для первых исходных оценок нужны 40 предыдущих свечей.")
+    else:
+        st.subheader(LABELS[current["state"]])
+    cols = st.columns(3)
+    cols[0].metric("Подтверждений подряд", observation["phase_age"] or "—")
+    cols[1].metric("Текущее окно", current.get("current_lookback") or "—")
+    cols[2].metric("Подтверждено на графике", sum(s["state"] == "consolidating" for s in view["states"]))
+    st.altair_chart(interactive_traffic_chart(view, traffic, show_candidates=candidates,
+                                             calendar_axis=calendar_axis), width="stretch")
+    st.caption("Красный → жёлтый → зелёный показывают длительность подтверждения. Ранние цвета сохраняются. "
+               "Рамка впервые доступна на закрытии с ромбом; пунктир означает, что окончание ещё неизвестно.")
+    st.caption("Колесо — масштаб, перетаскивание — сдвиг, двойной щелчок — сброс. "
+               + ("Ось сохраняет реальное течение времени." if calendar_axis else
+                  "Периоды без свечей сжаты; в подсказках указано настоящее время UTC."))
+    if result.measurement["excluded_rows"]:
+        st.info(f"Исключено строк по valid=false: {result.measurement['excluded_rows']}. История после барьера начинается заново.")
+    with st.expander("Текущее наблюдение · времена и границы"):
+        st.json(json_safe(observation))
+    with st.expander("Разобрать последнюю показанную свечу"):
+        explain_close(result, view["bars"][-1])
+    # Full known prefix is exported, independent of display history length.
+    known = compose_view(chosen, as_of, history_limit=None)
+    st.subheader("Известные к этому моменту фазы")
+    if known["phases"]:
+        fields = ["contract", "candidate_known_at", "first_confirmation_at", "phase_known_at",
+                  "start_available_at", "end_available_at", "confirmed_closes", "phase_lookback"]
+        st.dataframe(pd.DataFrame(known["phases"])[fields], hide_index=True, width="stretch")
+    else:
+        st.info("К этому моменту подтверждённых фаз нет.")
+    exported = json_safe({"version": "12.0.0", "as_of": as_of, "phases": known["phases"]})
+    cols = st.columns(3)
+    cols[0].download_button("Фазы CSV", "\ufeff" + pd.DataFrame(known["phases"]).to_csv(index=False),
+                            "consolidation-phases.csv", "text/csv")
+    cols[1].download_button("Фазы JSON", json.dumps(exported, ensure_ascii=False, indent=2),
+                            "consolidation-phases.json", "application/json")
+    cols[2].download_button("График SVG", render_traffic_chart(view, traffic, show_candidates=candidates),
+                            "consolidation-v12.svg", "image/svg+xml")
+    with st.expander("Состояния · SVG"):
+        st.image(render_traffic_timeline(view, traffic), width="stretch")
+
+
+def main():
+    st.set_page_config(page_title="Consolidation Detector · v12", page_icon="▤", layout="wide")
+    st.title("Consolidation Detector · v12")
+    st.caption("Исследовательский определитель консолидаций по закрытым OHLC-свечам")
+    st.markdown("Исходная модель: [tg12/cdf](https://github.com/tg12/cdf), MIT. "
+                "Здесь используется её закреплённая реализация и фиксированные правила причинного подтверждения.")
+    chart_tab, help_tab = st.tabs(["График", "Как это работает"])
+    with help_tab:
+        st.markdown("Руководство описывает данные, восемь компонентов оценки, прогрев, геометрию и точный момент распознавания.")
+        guide = ROOT / "docs" / "guide.html"
+        if guide.exists():
+            raw = guide.read_text(encoding="utf-8")
+            st.download_button("Скачать руководство HTML", raw, "consolidation-v12-guide.html", "text/html")
+            st.iframe(raw, height=1100, alt="Полное руководство по определителю консолидаций")
+        else:
+            st.markdown((ROOT / "README.md").read_text())
+    with chart_tab:
+        source_columns = st.columns([1.3, 2, 1])
+        mode = source_columns[0].radio("Данные", ["Готовый пример", "Свой CSV"], horizontal=True)
+        data = None
+        selected = None
+        if mode == "Готовый пример":
+            names = sorted(path.name for path in (ROOT / "examples").glob("*.csv"))
+            name = source_columns[1].selectbox("Инструмент · 15 минут", names)
+            selected = ROOT / "examples" / name
+            raw = selected.read_bytes()
+            data = load_csv(io.BytesIO(raw))
+            st.caption("600 исходных свечей на инструмент. Акции — регулярная сессия, фьючерсы — один контракт без склейки.")
+        else:
+            st.caption("CSV: time, available_at, open, high, low, close. Время с часовым поясом, цены положительные. "
+                       "Необязательные symbol, contract, segment, valid. Один инструмент за расчёт.")
+            upload = st.file_uploader(f"До {MAX_ROWS} строк и 2 МБ", type=["csv"])
+            interval = st.text_input("Интервал, если нет available_at", placeholder="Например: 15min")
+            st.caption("Файл обрабатывается в памяти текущего сеанса и не записывается в репозиторий. "
+                       "Расчёт может занять несколько минут; прогрев входит в лимит строк.")
+            if upload is not None:
+                raw = upload.getvalue()
+                if len(raw) > MAX_BYTES:
+                    st.error("Файл больше 2 МБ.")
+                    return
+                try:
+                    data = load_csv(io.BytesIO(raw), interval=interval.strip() or None)
+                except (ValueError, TypeError, pd.errors.ParserError):
+                    st.error("Не удалось прочитать CSV. Проверьте колонки, временные зоны и интервал.")
+                    return
+        if data is None:
+            return
+        if len(data) > MAX_ROWS:
+            st.error(f"В файле {len(data)} строк. Для страницы подготовьте не больше {MAX_ROWS}; локальный Python API не имеет этого ограничения.")
+            return
+        identity = hashlib.sha256(raw + str(data.get("available_at")).encode()).hexdigest()
+        if st.session_state.get("input_identity") != identity:
+            st.session_state.input_identity = identity
+            st.session_state.pop("result", None)
+            if selected is not None:
+                result = bundled_result(selected, data)
+                if result is not None:
+                    st.session_state.result = result
+        source_columns[2].caption("Расчёт")
+        run = source_columns[2].button("Рассчитать заново" if "result" in st.session_state else "Рассчитать v12", type="primary")
+        if run:
+            lock = calculation_lock()
+            if not lock.acquire(blocking=False):
+                st.info("Сейчас выполняется другой расчёт. Повторите чуть позже.")
+            else:
+                meter = st.progress(0., text="Подготавливаем закрытые свечи…")
+                try:
+                    st.session_state.result = analyze(data, progress=lambda n, total:
+                        meter.progress(n / total if total else 1., text=f"Исходный CDF: {n}/{total}"))
+                    st.session_state.calculation_serial = st.session_state.get("calculation_serial", 0) + 1
+                except (ValueError, TypeError) as exc:
+                    st.error(str(exc))
+                finally:
+                    lock.release()
+                    meter.empty()
+        if "result" in st.session_state:
+            draw_result(st.session_state.result)
+        st.caption("Фиксированный порог 0,45 — исследовательское правило, не статистически оптимальный порог и не вероятность. "
+                   "Объём и сторона сделок не используются. Пропуски в исходных данных могут влиять на результат.")
+
+
+if __name__ == "__main__":
+    main()

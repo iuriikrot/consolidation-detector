@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 435" role="img" aria-label="Восемь компонент исходного балла AAPL на одном закрытии">
+<rect width="1100" height="435" rx="16" fill="#f8fafc"/>
+<g font-family="DejaVu Sans,Arial,sans-serif" fill="#0f172a">
+<text x="28" y="38" font-size="22" font-weight="bold">Один исходный балл: AAPL, L=12</text>
+<text x="28" y="66" font-size="16">Публикация UTC 2025-10-02T17:30:00+00:00; балл = 0.576031</text>
+<text x="28" y="116" font-size="16">contraction</text>
+<rect x="190" y="100" width="700" height="23" rx="3" fill="#e2e8f0"/>
+<rect x="190" y="100" width="95.461" height="23" rx="3" fill="#2563eb"/>
+<text x="910" y="117" font-size="16">0.136373</text>
+<text x="28" y="148" font-size="16">range</text>
+<rect x="190" y="132" width="700" height="23" rx="3" fill="#e2e8f0"/>
+<rect x="190" y="132" width="0.000" height="23" rx="3" fill="#2563eb"/>
+<text x="910" y="149" font-size="16">0.000000</text>
+<text x="28" y="180" font-size="16">position</text>
+<rect x="190" y="164" width="700" height="23" rx="3" fill="#e2e8f0"/>
+<rect x="190" y="164" width="518.591" height="23" rx="3" fill="#2563eb"/>
+<text x="910" y="181" font-size="16">0.740844</text>
+<text x="28" y="212" font-size="16">hurst</text>
+<rect x="190" y="196" width="700" height="23" rx="3" fill="#e2e8f0"/>
+<rect x="190" y="196" width="700.000" height="23" rx="3" fill="#2563eb"/>
+<text x="910" y="213" font-size="16">1.000000</text>
+<text x="28" y="244" font-size="16">attention</text>
+<rect x="190" y="228" width="700" height="23" rx="3" fill="#e2e8f0"/>
+<rect x="190" y="228" width="601.146" height="23" rx="3" fill="#2563eb"/>
+<text x="910" y="245" font-size="16">0.858780</text>
+<text x="28" y="276" font-size="16">periodic</text>
+<rect x="190" y="260" width="700" height="23" rx="3" fill="#e2e8f0"/>
+<rect x="190" y="260" width="551.849" height="23" rx="3" fill="#2563eb"/>
+<text x="910" y="277" font-size="16">0.788355</text>
+<text x="28" y="308" font-size="16">scale</text>
+<rect x="190" y="292" width="700" height="23" rx="3" fill="#e2e8f0"/>
+<rect x="190" y="292" width="700.000" height="23" rx="3" fill="#2563eb"/>
+<text x="910" y="309" font-size="16">1.000000</text>
+<text x="28" y="340" font-size="16">sutte</text>
+<rect x="190" y="324" width="700" height="23" rx="3" fill="#e2e8f0"/>
+<rect x="190" y="324" width="58.727" height="23" rx="3" fill="#2563eb"/>
+<text x="910" y="341" font-size="16">0.083896</text>
+<text x="28" y="389" font-size="16">Каждая строка имеет вес 1/8. Порог 0.45 относится к среднему, а не к отдельной строке.</text>
+<text x="28" y="416" font-size="14" fill="#64748b">Все значения после предусмотренной нормализации. Это эвристический балл, не вероятность.</text>
+</g></svg>

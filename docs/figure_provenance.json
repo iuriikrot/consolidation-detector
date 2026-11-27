@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "real_examples": {
+    "input": "examples/AAPL_15min.csv",
+    "input_sha256": "38aa25949fb5c5dc8c598983a18158b9b1b353077b7a9e37a1a54c9f0d0ca20c",
+    "calculation": "examples/results/AAPL_15min.json.gz",
+    "calculation_sha256": "ca05f2fbbec3a4dd42409b3dab3a80fbfb50fdc3eefed3704dab4a77f7247ede",
+    "cutoff": "2025-10-02T18:45:00+00:00",
+    "candidate_known_at": "2025-10-02T17:30:00+00:00",
+    "first_confirmation_at": "2025-10-02T17:45:00+00:00",
+    "box_known_at": "2025-10-02T18:45:00+00:00",
+    "component_decision_idx": 41,
+    "component_lookback": 12,
+    "original_score": 0.5760308966024485,
+    "no_new_scoring_calls": true
+  },
+  "synthetic": [
+    "assets/geometry_metric.svg",
+    "assets/recognition_clocks.svg"
+  ],
+  "conceptual": [
+    "assets/pipeline.svg",
+    "assets/warmup_context.svg"
+  ],
+  "rebuild": "python docs/build_figures.py"
+}
