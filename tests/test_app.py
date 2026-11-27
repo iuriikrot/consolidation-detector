@@ -45,29 +45,33 @@ def test_candidate_appears_on_publication_before_any_confirmed_colouring():
         chart = app.get('vega_lite_chart')[0].proto
         return json.loads(chart.spec), convert_arrow_bytes_to_pandas_df(chart.data.data)
 
-    def candidate_frames(spec):
+    def candidate_levels(spec):
         return [row for layer in spec['vconcat'][0]['layer']
                 for row in layer.get('data', {}).get('values', []) if 'candidate_left' in row]
 
     before, _ = replay(40)
-    assert candidate_frames(before) == []
+    assert candidate_levels(before) == []
     published, published_rows = replay(41)
-    frames = candidate_frames(published)
-    assert len(frames) == 1
-    assert frames[0]['candidate_left'] == frames[0]['candidate_right'] == 41
-    assert frames[0]['candidate_known_at'] == '2025-10-02T17:30:00+00:00'
-    assert frames[0]['first_confirmation_at'] is None
+    levels = candidate_levels(published)
+    assert len(levels) == 2
+    assert all(row['candidate_left'] == row['candidate_right'] == 41 for row in levels)
+    assert all(row['candidate_known_at'] == '2025-10-02T17:30:00+00:00' for row in levels)
+    assert all(row['first_confirmation_at'] is None for row in levels)
+    assert {row['candidate_price'] for row in levels} == {254.15, 258.18}
+    assert all(row['anchor_lookback'] == 32 for row in levels)
+    assert all(row['seed_end_available_at'] == '2025-10-02T17:15:00+00:00' for row in levels)
+    assert any('Серые горизонтальные пунктирные линии' in caption.value for caption in app.caption)
     assert published_rows.maturity_stage.isna().all()
     assert any('Первое подтверждение: пока нет' in caption.value for caption in app.caption)
     confirmed, confirmed_rows = replay(42)
     assert pd.isna(confirmed_rows.iloc[41].maturity_stage)
     assert confirmed_rows.iloc[42].maturity_stage == 'red'
-    assert candidate_frames(confirmed)[0]['first_confirmation_at'] == '2025-10-02T17:45:00+00:00'
-    show = next(widget for widget in app.checkbox if widget.label == 'Кандидаты с момента публикации')
+    assert candidate_levels(confirmed)[0]['first_confirmation_at'] == '2025-10-02T17:45:00+00:00'
+    show = next(widget for widget in app.checkbox if widget.label == 'Кандидаты: публикация и исторические уровни')
     show.uncheck().run()
     assert not app.exception
     hidden = json.loads(app.get('vega_lite_chart')[0].proto.spec)
-    assert candidate_frames(hidden) == []
+    assert candidate_levels(hidden) == []
     hidden_rows = convert_arrow_bytes_to_pandas_df(app.get('vega_lite_chart')[0].proto.data.data)
     pd.testing.assert_frame_equal(hidden_rows, confirmed_rows, check_exact=True)
     assert app.session_state['result'].cases == preserved

@@ -51,6 +51,11 @@ class CandidateProjectionTests(unittest.TestCase):
         self.assertEqual(marker["available_at"], box["candidate_known_at"])
         self.assertEqual(marker["marker_price"], case["bars"][40]["high"])
         self.assertLess(view["states"][-1]["seed_end_idx"], box["start_idx"])
+        self.assertEqual(box["anchor_lookback"], 20)
+        self.assertEqual(box["seed_start_available_at"], case["bars"][20]["available_at"])
+        self.assertEqual(box["seed_end_available_at"], case["bars"][39]["available_at"])
+        self.assertLess(box["seed_end_available_at"], box["candidate_known_at"])
+        self.assertEqual(marker["seed_start_available_at"], box["seed_start_available_at"])
         self.assertFalse(box["confirmed"])
         self.assertIsNone(box["first_confirmation_at"])
 
@@ -108,6 +113,8 @@ class CandidateProjectionTests(unittest.TestCase):
         self.assertEqual(box["true_publication_idx"], 40)
         self.assertEqual(box["true_start_available_at"], case["bars"][40]["available_at"])
         self.assertEqual((box["low"], box["high"]), (90., 120.))
+        self.assertEqual(box["seed_start_available_at"], case["bars"][20]["available_at"])
+        self.assertEqual(box["seed_end_available_at"], case["bars"][39]["available_at"])
         self.assertTrue(box["clipped_left"])
         self.assertEqual(result["markers"], [])
 
@@ -160,6 +167,8 @@ class CandidateProjectionTests(unittest.TestCase):
         self.assertFalse(a["completed"])
         self.assertEqual(b["censor_reason"], "active_right_edge")
         self.assertEqual([m["index"] for m in result["markers"]], [40, 100])
+        self.assertEqual(a["seed_start_available_at"], first["bars"][20]["available_at"])
+        self.assertEqual(b["seed_start_available_at"], second["bars"][20]["available_at"])
 
     def test_market_pause_does_not_reset_contiguous_calculated_source_observations(self):
         case = candidate_case(stop=None)

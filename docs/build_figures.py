@@ -31,10 +31,11 @@ def main():
     before_candidates = build_candidates(payload["cases"], before_cutoff, before_view)
     before_record = {
         "cutoff": before_cutoff,
-        "neutral_candidate_frames": len(before_candidates["boxes"]),
+        "historical_range_intervals": len(before_candidates["boxes"]),
+        "horizontal_price_levels": 2 * len(before_candidates["boxes"]),
         "candidate_publication_markers": len(before_candidates["markers"]),
     }
-    assert before_record["neutral_candidate_frames"] == 0
+    assert before_record["historical_range_intervals"] == 0
     assert before_record["candidate_publication_markers"] == 0
     snapshots = (
         ("candidate_publication", first["candidate_known_at"], "AAPL_candidate_publication.svg"),
@@ -46,17 +47,18 @@ def main():
         view = compose_view(payload["cases"], snapshot_cutoff, history_limit=None)
         traffic = build_traffic(payload["cases"], snapshot_cutoff, view)
         candidates = build_candidates(payload["cases"], snapshot_cutoff, view)
-        # Neutral publication frames are separate from historical-seed diagnostics.
+        # Two historical price levels begin at publication; green frames remain separate.
         (ASSETS / filename).write_text(render_traffic_chart(
             view, traffic, show_candidates=False, candidates=candidates))
         snapshot_records.append({
             "name": name, "cutoff": snapshot_cutoff, "asset": "assets/" + filename,
             "closed_bars": len(view["bars"]),
-            "neutral_candidate_frames": len(candidates["boxes"]),
+            "historical_range_intervals": len(candidates["boxes"]),
+            "horizontal_price_levels": 2 * len(candidates["boxes"]),
             "candidate_publication_markers": len(candidates["markers"]),
-            "confirmed_candidate_frames": sum(bool(box["confirmed"]) for box in candidates["boxes"]),
+            "confirmed_range_intervals": sum(bool(box["confirmed"]) for box in candidates["boxes"]),
             "confirmed_closes": sum(state["state"] == "consolidating" for state in view["states"]),
-            "green_frames": len(traffic["boxes"]),
+            "green_frames": sum(box["stage"] == "green" for box in traffic["boxes"]),
         })
     row = next(row for row in payload["scores"]
                if row["decision_idx"] == candidate_idx and row["lookback"] == 12)
@@ -112,11 +114,11 @@ def main():
         "first_new_available_at": roll_case["bars"][roll_index]["available_at"],
         "scored_lookbacks_at_roll": sorted(row["lookback"] for row in roll_payload["scores"]
                                              if row["decision_idx"] == roll_index),
-        "candidate_or_phase_frames_cross_roll": False,
+        "historical_levels_or_phase_frames_cross_roll": False,
         "no_new_scoring_calls": True,
     }
     (ROOT / "docs" / "figure_provenance.json").write_text(json.dumps({
-        "schema_version": 3,
+        "schema_version": 4,
         "real_examples": {
             "input": "examples/AAPL_15min.csv",
             "input_sha256": hashlib.sha256((ROOT / "examples" / "AAPL_15min.csv").read_bytes()).hexdigest(),
@@ -132,7 +134,15 @@ def main():
             "no_new_scoring_calls": True,
             "snapshots": snapshot_records,
             "before_publication": before_record,
-            "neutral_candidate_frame_starts_at": "publication close, never historical seed start",
+            "historical_range_levels_start_at": "publication close, never historical seed start",
+            "historical_range_price_bounds": {
+                "low": case["states"][candidate_idx]["anchor_low"],
+                "high": case["states"][candidate_idx]["anchor_high"],
+                "anchor_lookback": case["states"][candidate_idx]["anchor_lookback"],
+                "seed_start_available_at": case["bars"][case["states"][candidate_idx]["seed_start_idx"]]["available_at"],
+                "seed_end_available_at": case["bars"][case["states"][candidate_idx]["seed_end_idx"]]["available_at"],
+                "style": "two thin horizontal gray dashed levels, no vertical sides",
+            },
             "historical_seed_diagnostics": False,
         },
         "continuous_roll_example": roll_record,

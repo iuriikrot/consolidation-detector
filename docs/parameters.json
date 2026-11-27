@@ -183,21 +183,32 @@
   "display": {
     "yellow_from": 3,
     "green_from": 5,
-    "show_candidate_frames": true,
-    "candidate_frame": {
-      "style": "neutral gray dashed outline, no fill",
-      "starts_at": "actual candidate publication close, never the historical seed",
-      "ends_at": "last observed alive-anchor close; no future extension",
-      "price_bounds": "immutable original raw anchor low/high",
-      "singleton": "vertical boundary at publication with square marker",
-      "includes_unconfirmed_candidates": true,
-      "publication_marker": "square at actual publication close",
-      "history_crop": "preserve original publication clock; never synthesize marker at cropped left edge",
-      "gaps": "split censored fragments; only observed contiguous stop completes observation"
-    },
     "confirmation_coloring_starts_at": "first actual confirmed close; red is already-confirmed age 1",
     "green_frame_known_at": "actual green_from-th consecutive confirmation; diamond marker",
-    "changes_calculation": false
+    "changes_calculation": false,
+    "show_historical_range_levels": true,
+    "historical_range_levels": {
+      "label": "исторический диапазон до сигнала",
+      "style": "two thin gray dashed horizontal lines; no vertical sides and no fill",
+      "starts_at": "actual candidate publication close, never the historical seed start",
+      "ends_at": "last observed alive-anchor close; no future extension",
+      "price_bounds": "immutable min(low) and max(high) of the full pre-publication seed window",
+      "does_not_follow_post_publication_candles": true,
+      "wick_outside_stops_candidate": false,
+      "close_outside_stops_candidate": true,
+      "singleton": "zero horizontal extent at publication; square marks the actual known-at close",
+      "includes_unconfirmed_candidates": true,
+      "publication_marker": "square at actual publication close",
+      "seed_tooltip_fields": [
+        "anchor_lookback",
+        "seed_start_available_at",
+        "seed_end_available_at"
+      ],
+      "history_crop": "preserve original publication clock; never synthesize marker at cropped left edge",
+      "gaps": "split censored fragments; only observed contiguous stop completes observation",
+      "roll": "stop historical levels for old contract; do not extend them into the new contract"
+    },
+    "green_frame_bounds": "OHLC envelope of actual confirmed closes; distinct from the historical seed low/high"
   },
   "component_constants": {
     "weights": {

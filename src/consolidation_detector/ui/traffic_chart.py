@@ -1,4 +1,4 @@
-"""Display maturity, causal candidate outlines and confirmed green phases.
+"""Display maturity, causal historical seed levels and confirmed green phases.
 
 The detector and its original projections remain untouched. Maturity is supplied
 by the full-prefix projection; renderers never count the cropped visible rows.
@@ -11,7 +11,7 @@ import altair as alt
 import pandas as pd
 
 from .chart import (
-    interactive_chart, render_product_chart, render_product_timeline,
+    interactive_chart, price_precision, render_product_chart, render_product_timeline,
 )
 from .trading_chart import interactive_trading_chart
 
@@ -79,13 +79,32 @@ def _known_confirmation(item, view):
             and pd.Timestamp(known) <= pd.Timestamp(view["bars"][-1]["available_at"]) else None)
 
 
-def _candidate_tooltip(item, view):
-    text = (f"Исходный CDF-кандидат | Контракт: {item.get('contract', '')} | "
+def _candidate_tooltip(item, view, precision):
+    text = (f"Исторический диапазон до сигнала | Контракт: {item.get('contract', '')} | "
+            f"Нижняя граница: {item['low']:.{precision}f} | Верхняя граница: {item['high']:.{precision}f} | "
             f"Кандидат опубликован UTC: {item['candidate_known_at']}")
+    for field, label in (("anchor_lookback", "Свечей в историческом окне"),
+                         ("seed_start_available_at", "Первое закрытие исторического окна UTC"),
+                         ("seed_end_available_at", "Последнее закрытие исторического окна UTC")):
+        value = item.get(field)
+        if value is not None:
+            text += f" | {label}: {value}"
     confirmation = _known_confirmation(item, view)
     if confirmation is not None:
         text += f" | Первое подтверждение UTC: {confirmation}"
     return text
+
+
+def _candidate_values(item, view):
+    """Optional seed details explain fixed levels without requiring new fields."""
+    return {"candidate_label": "Исторический диапазон до сигнала",
+            "contract": item.get("contract", ""),
+            "candidate_low": item.get("low"), "candidate_high": item.get("high"),
+            "candidate_known_at": str(item["candidate_known_at"]),
+            "first_confirmation_at": _known_confirmation(item, view),
+            "anchor_lookback": item.get("anchor_lookback"),
+            "seed_start_available_at": item.get("seed_start_available_at"),
+            "seed_end_available_at": item.get("seed_end_available_at")}
 
 
 def _plot_clip(root):
@@ -197,38 +216,46 @@ def interactive_traffic_chart(view, traffic, *, show_candidates=False, calendar_
         padding = max((upper - lower) * .06, abs(upper) * .0001, .00001)
         candidate_y = {**deepcopy(wick_encoding["y"]),
                        "scale": {"zero": False, "domain": [lower - padding, upper + padding]}}
-        candidate_tooltips = [{"field": field, "type": "nominal", "title": title}
-                              for field, title in (
-                                  ("candidate_label", "Наблюдение"), ("contract", "Контракт"),
-                                  ("candidate_known_at", "Кандидат опубликован UTC"),
-                                  ("first_confirmation_at", "Первое подтверждение UTC"))]
+        candidate_tooltips = [{"field": field, "type": kind, "title": title}
+                              for field, kind, title in (
+                                  ("candidate_label", "nominal", "Наблюдение"),
+                                  ("contract", "nominal", "Контракт"),
+                                  ("candidate_low", "quantitative", "Нижняя историческая граница"),
+                                  ("candidate_high", "quantitative", "Верхняя историческая граница"),
+                                  ("anchor_lookback", "quantitative", "Свечей в историческом окне"),
+                                  ("seed_start_available_at", "nominal", "Первое закрытие исторического окна UTC"),
+                                  ("seed_end_available_at", "nominal", "Последнее закрытие исторического окна UTC"),
+                                  ("candidate_known_at", "nominal", "Кандидат опубликован UTC"),
+                                  ("first_confirmation_at", "nominal", "Первое подтверждение UTC"))]
+        number_format = f".{price_precision(view)}f"
+        for tooltip in candidate_tooltips:
+            if tooltip["field"] in ("candidate_low", "candidate_high"):
+                tooltip["format"] = number_format
         candidate_rows = []
         for box in candidate_frames:
             left, right = positions[box["start_idx"]], positions[box["end_idx"]]
-            candidate_rows.append({
-                "candidate_left": clocks[left].isoformat() if calendar_axis else left,
-                "candidate_right": clocks[right].isoformat() if calendar_axis else right,
-                "candidate_low": box["low"], "candidate_high": box["high"],
-                "candidate_label": "Исходный CDF-кандидат", "contract": box.get("contract", ""),
-                "candidate_known_at": str(box["candidate_known_at"]),
-                "first_confirmation_at": _known_confirmation(box, view),
-                "episode_id": box["episode_id"], "clipped_left": box["clipped_left"],
-            })
+            for bound in ("low", "high"):
+                candidate_rows.append({
+                    **_candidate_values(box, view),
+                    "candidate_left": clocks[left].isoformat() if calendar_axis else left,
+                    "candidate_right": clocks[right].isoformat() if calendar_axis else right,
+                    "candidate_price": box[bound], "candidate_bound": bound,
+                    "episode_id": box["episode_id"], "clipped_left": box["clipped_left"],
+                })
         if candidate_rows:
             candidate_layers.append({"data": {"values": candidate_rows},
-                "mark": {"type": "rect", "fillOpacity": 0, "stroke": "#64748b",
+                "mark": {"type": "rule", "color": "#64748b",
                          "strokeWidth": 1.1, "strokeDash": [3, 3], "clip": True},
                 "encoding": {
                     "x": {**deepcopy(coordinate), "field": "candidate_left"},
                     "x2": {"field": "candidate_right"},
-                    "y": {**deepcopy(candidate_y), "field": "candidate_low"},
-                    "y2": {"field": "candidate_high"}, "tooltip": deepcopy(candidate_tooltips)}})
+                    "y": {**deepcopy(candidate_y), "field": "candidate_price"},
+                    "tooltip": deepcopy(candidate_tooltips)}})
         if candidate_markers:
-            marker_rows = [{"candidate_clock_x": str(item["candidate_known_at"]) if calendar_axis
+            marker_rows = [{**_candidate_values(item, view),
+                            "candidate_clock_x": str(item["candidate_known_at"]) if calendar_axis
                             else positions[item["index"]], "marker_price": item["marker_price"],
-                            "candidate_label": "Исходный CDF-кандидат", "contract": item.get("contract", ""),
-                            "candidate_known_at": str(item["candidate_known_at"]),
-                            "first_confirmation_at": _known_confirmation(item, view)}
+                            }
                            for item in candidate_markers]
             candidate_layers.append({"data": {"values": marker_rows},
                 "mark": {"type": "point", "shape": "square", "filled": True, "size": 32,
@@ -237,7 +264,7 @@ def interactive_traffic_chart(view, traffic, *, show_candidates=False, calendar_
                     "x": {**deepcopy(coordinate), "field": "candidate_clock_x"},
                     "y": {**deepcopy(candidate_y), "field": "marker_price"},
                     "tooltip": deepcopy(candidate_tooltips)}})
-        # Confirmed-close colour cells stay first. Candidate outlines and their
+        # Confirmed-close colour cells stay first. Historical seed levels and
         # square clocks are under the original candles and green-phase frames.
         layers[1:1] = candidate_layers
     if clock_rows:
@@ -288,6 +315,7 @@ def _svg(root):
 def render_traffic_chart(view, traffic, *, show_candidates=False, candidates=None):
     """Dense-axis SVG with causal candidates and per-close maturity colours."""
     maturity = _rows(view, traffic)
+    precision = price_precision(view)
     root = ET.fromstring(render_product_chart(view, show_candidates=show_candidates))
     for child in list(root):
         if child.attrib.get("class") == "confirmed-phase":
@@ -319,16 +347,19 @@ def render_traffic_chart(view, traffic, *, show_candidates=False, candidates=Non
                                 if child.attrib.get("class") == "candle"), len(root))
     for box in candidate_frames:
         left, right = position_by_index[box["start_idx"]], position_by_index[box["end_idx"]]
-        group = ET.Element(_tag("g"), {"class": "traffic-candidate-frame",
+        group = ET.Element(_tag("g"), {"class": "traffic-candidate-levels",
                           "data-start-idx": str(box["start_idx"]), "data-end-idx": str(box["end_idx"]),
                           "data-known-at": str(box["candidate_known_at"]),
                           "clip-path": "url(#cdf-traffic-phase-plot)"})
-        ET.SubElement(group, _tag("title")).text = _candidate_tooltip(box, view)
-        ET.SubElement(group, _tag("rect"), {
-            "x": f"{90 + (left + .5) * step:.2f}", "y": f"{y(box['high']):.2f}",
-            "width": f"{max((right - left) * step, .7):.2f}",
-            "height": f"{max(y(box['low']) - y(box['high']), .7):.2f}",
-            "fill": "none", "stroke": "#64748b", "stroke-width": "1.1", "stroke-dasharray": "3 3"})
+        ET.SubElement(group, _tag("title")).text = _candidate_tooltip(box, view, precision)
+        for bound in ("low", "high"):
+            level_y = f"{y(box[bound]):.2f}"
+            ET.SubElement(group, _tag("line"), {
+                "x1": f"{90 + (left + .5) * step:.2f}",
+                "x2": f"{90 + (right + .5) * step:.2f}",
+                "y1": level_y, "y2": level_y,
+                "data-price": str(box[bound]), "data-bound": bound,
+                "stroke": "#64748b", "stroke-width": "1.1", "stroke-dasharray": "3 3"})
         root.insert(candidate_insert_at, group)
         candidate_insert_at += 1
     for item in candidate_markers:
@@ -337,7 +368,7 @@ def render_traffic_chart(view, traffic, *, show_candidates=False, candidates=Non
         group = ET.Element(_tag("g"), {"class": "traffic-candidate-clock",
                           "data-known-at": str(item["candidate_known_at"]),
                           "data-index": str(item["index"]), "clip-path": "url(#cdf-traffic-phase-plot)"})
-        ET.SubElement(group, _tag("title")).text = _candidate_tooltip(item, view)
+        ET.SubElement(group, _tag("title")).text = _candidate_tooltip(item, view, precision)
         ET.SubElement(group, _tag("rect"), {"x": f"{x - 3:.2f}", "y": f"{top - 3:.2f}",
                           "width": "6", "height": "6", "fill": "#64748b",
                           "stroke": "white", "stroke-width": ".8"})

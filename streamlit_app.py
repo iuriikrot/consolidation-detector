@@ -119,7 +119,7 @@ def draw_result(result):
         cols = st.columns(2)
         yellow = int(cols[0].number_input("Жёлтый с подтверждения №", 2, 49, 3))
         green = int(cols[1].number_input("Зелёный с подтверждения №", 3, 50, 5))
-        show_candidate_frames = st.checkbox("Кандидаты с момента публикации", True)
+        show_candidate_levels = st.checkbox("Кандидаты: публикация и исторические уровни", True)
         show_anchors = st.checkbox("Диагностика исходных CDF-якорей", False)
         st.caption("Возраст — число подтверждений подряд. Изменение цветов не меняет расчёт детектора.")
     if green <= yellow:
@@ -128,7 +128,7 @@ def draw_result(result):
     view = compose_view(chosen, as_of, history_limit=None if history == "Все" else history,
                         contract=shown_contract)
     traffic = build_traffic(chosen, as_of, view, yellow_from=yellow, green_from=green)
-    candidate_view = build_candidates(chosen, as_of, view) if show_candidate_frames else None
+    candidate_view = build_candidates(chosen, as_of, view) if show_candidate_levels else None
     observation = observation_summary(view, traffic)
     current = view["current"]
     if view["coverage"][-1] == "warmup":
@@ -148,11 +148,14 @@ def draw_result(result):
     st.altair_chart(interactive_traffic_chart(view, traffic, show_candidates=show_anchors,
                                              candidates=candidate_view,
                                              calendar_axis=calendar_axis), width="stretch")
-    if show_candidate_frames:
-        st.caption("Серая пунктирная рамка начинается на закрытии, когда опубликован исходный CDF-кандидат; "
-                   "квадрат отмечает этот момент. Показаны также кандидаты без подтверждения.")
+    if show_candidate_levels:
+        st.caption("Серые горизонтальные пунктирные линии — минимум и максимум исторического окна до сигнала. "
+                   "Они появляются с публикации кандидата; квадрат отмечает это закрытие. "
+                   "Последующие свечи могут занимать лишь часть исходного диапазона. "
+                   "В подсказке указаны размер и даты исходного окна. Показаны также кандидаты без подтверждения.")
     st.caption("Красный → жёлтый → зелёный показывают длительность подтверждения. Ранние цвета сохраняются. "
-               "Зелёная рамка впервые доступна на закрытии с ромбом; её пунктир означает, что окончание ещё неизвестно.")
+               "Зелёная рамка охватывает подтверждённые свечи фазы вместе с тенями и впервые доступна на закрытии с ромбом; "
+               "её пунктир означает, что окончание ещё неизвестно.")
     st.caption("Колесо — масштаб, перетаскивание — сдвиг, двойной щелчок — сброс. "
                + ("Ось сохраняет реальное течение времени." if calendar_axis else
                   "Периоды без свечей сжаты; в подсказках указано настоящее время UTC."))
@@ -189,12 +192,15 @@ def draw_result(result):
     with st.expander("Исходные кандидаты · все известные к выбранному моменту"):
         candidate_export = build_candidates(chosen, as_of, known)
         fields = ["contract", "candidate_known_at", "first_confirmation_at", "true_end_available_at",
+                  "anchor_lookback", "seed_start_available_at", "seed_end_available_at",
                   "low", "high", "completed", "censored"]
         if candidate_export["boxes"]:
             st.dataframe(pd.DataFrame(candidate_export["boxes"])[fields], hide_index=True, width="stretch")
         else:
             st.info("К этому моменту исходных кандидатов нет.")
-        st.caption("Границы — неизменяемый исходный якорь. Период наблюдения начинается с публикации кандидата. "
+        st.caption("low/high — минимум и максимум исторического окна до сигнала; они остаются неизменными. "
+                   "Даты исходного окна указаны по закрытиям свечей UTC. Тени последующих свечей могут выходить за уровни; "
+                   "выход из якоря проверяется по цене закрытия. Период наблюдения начинается с публикации кандидата. "
                    "Конец доступной истории сам по себе не означает завершение кандидата.")
         candidate_table = pd.DataFrame(candidate_export["boxes"])
         candidate_table["price_mode"] = result.metadata.get("price_mode", "raw")

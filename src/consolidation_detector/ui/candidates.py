@@ -1,6 +1,6 @@
-"""Neutral raw-candidate frames from their actual publication closes.
+"""Historical raw-candidate levels from their actual publication closes.
 
-These frames describe the fixed CDF anchor, including candidates which never
+These levels describe the fixed CDF anchor, including candidates which never
 confirm. They do not change confirmed-phase colours, age or green outlines.
 Historical seed candles never become the beginning of a displayed candidate.
 """
@@ -26,12 +26,13 @@ def build_candidates(cases, as_of, visible_view):
     cutoff = _utc(as_of)
     full = compose_view(cases, cutoff, history_limit=None)
     records = list(zip(full["bars"], full["states"], full["coverage"]))
-    by_key, by_case, by_close, facts = {}, {}, {}, {}
+    by_key, by_case, by_close, by_index, facts = {}, {}, {}, {}, {}
     for bar, state, coverage in records:
         key = bar["case_id"], bar["source_index"]
         if key in by_key:
             raise ValueError("Repeated candidate source coordinate.")
         by_key[key] = bar, state, coverage
+        by_index[bar["index"]] = bar
         by_close[bar["case_id"], bar["available_at"]] = bar
         by_case.setdefault(bar["case_id"], []).append((bar, state, coverage))
         if coverage != "calculated" or state["episode_id"] is None:
@@ -45,6 +46,9 @@ def build_candidates(cases, as_of, visible_view):
             "first_confirmation_at": None,
             "contract": publication.get("contract", ""),
             "low": state["anchor_low"], "high": state["anchor_high"],
+            "anchor_lookback": state["anchor_lookback"],
+            "seed_start_available_at": by_index[state["seed_start_idx"]]["available_at"],
+            "seed_end_available_at": by_index[state["seed_end_idx"]]["available_at"],
         })
         if state["first_confirmation_at"] is not None:
             fact["first_confirmation_at"] = state["first_confirmation_at"]
