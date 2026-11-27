@@ -74,60 +74,48 @@ def test_bundled_examples_replay_and_scope_reset():
     assert len(app.get('vega_lite_chart')) == 1
 
 
-def test_candidate_appears_on_publication_before_any_confirmed_colouring():
+def test_candidates_remain_in_table_without_chart_diagnostic_layers():
     app = AppTest.from_file(str(ROOT / 'streamlit_app.py'), default_timeout=60).run()
     assert not app.exception
     preserved = deepcopy(app.session_state['result'].cases)
+    assert not any('Диагностика' in widget.label for widget in app.checkbox)
     candidate_table = next(table.value for table in app.dataframe if 'observation_status' in table.value.columns)
     assert set(candidate_table.observation_status) == {'Завершено'}
     assert 'confirmed' in candidate_table
     assert not {'completed', 'censored'}.intersection(candidate_table.columns)
-    show = next(widget for widget in app.checkbox if widget.label == 'Диагностика: исторические уровни кандидатов')
-    assert not show.value
-    show.check().run()
-    assert not app.exception
 
     def replay(index):
         next(widget for widget in app.slider if widget.label.startswith('Исторический')).set_value(index).run()
         assert not app.exception
         chart = app.get('vega_lite_chart')[0].proto
-        return json.loads(chart.spec), convert_arrow_bytes_to_pandas_df(chart.data.data)
+        spec = json.loads(chart.spec)
+        layers = spec['vconcat'][0]['layer']
+        assert not any(layer.get('encoding', {}).get('y', {}).get('field')
+                       in {'anchor_low', 'candidate_price', 'marker_price'} for layer in layers)
+        assert not any('candidate_left' in row for layer in layers
+                       for row in layer.get('data', {}).get('values', []))
+        return convert_arrow_bytes_to_pandas_df(chart.data.data)
 
-    def candidate_levels(spec):
-        return [row for layer in spec['vconcat'][0]['layer']
-                for row in layer.get('data', {}).get('values', []) if 'candidate_left' in row]
-
-    before, _ = replay(40)
-    assert candidate_levels(before) == []
-    published, published_rows = replay(41)
+    replay(40)
+    published_rows = replay(41)
     candidate_table = next(table.value for table in app.dataframe if 'observation_status' in table.value.columns)
-    assert candidate_table.iloc[-1].observation_status == 'Окончание пока неизвестно'
-    assert not candidate_table.iloc[-1].confirmed
-    levels = candidate_levels(published)
-    assert len(levels) == 2
-    assert all(row['candidate_left'] == row['candidate_right'] == 41 for row in levels)
-    assert all(row['candidate_known_at'] == '2025-10-02T17:30:00+00:00' for row in levels)
-    assert all(row['first_confirmation_at'] is None for row in levels)
-    assert {row['candidate_price'] for row in levels} == {254.15, 258.18}
-    assert all(row['anchor_lookback'] == 32 for row in levels)
-    assert all(row['seed_end_available_at'] == '2025-10-02T17:15:00+00:00' for row in levels)
-    assert any('Серые горизонтальные пунктирные линии' in caption.value for caption in app.caption)
+    candidate = candidate_table.iloc[-1]
+    assert candidate.observation_status == 'Окончание пока неизвестно'
+    assert not candidate.confirmed and pd.isna(candidate.first_confirmation_at)
+    assert candidate.candidate_known_at == '2025-10-02T17:30:00+00:00'
+    assert (candidate.low, candidate.high) == (254.15, 258.18)
+    assert candidate.anchor_lookback == 32
+    assert candidate.seed_end_available_at == '2025-10-02T17:15:00+00:00'
     assert published_rows.maturity_stage.isna().all()
     assert any('Первое подтверждение: пока нет' in caption.value for caption in app.caption)
-    confirmed, confirmed_rows = replay(42)
+    confirmed_rows = replay(42)
     candidate_table = next(table.value for table in app.dataframe if 'observation_status' in table.value.columns)
-    assert candidate_table.iloc[-1].observation_status == 'Окончание пока неизвестно'
-    assert candidate_table.iloc[-1].confirmed
+    candidate = candidate_table.iloc[-1]
+    assert candidate.observation_status == 'Окончание пока неизвестно'
+    assert candidate.confirmed
+    assert candidate.first_confirmation_at == '2025-10-02T17:45:00+00:00'
     assert pd.isna(confirmed_rows.iloc[41].maturity_stage)
     assert confirmed_rows.iloc[42].maturity_stage == 'red'
-    assert candidate_levels(confirmed)[0]['first_confirmation_at'] == '2025-10-02T17:45:00+00:00'
-    show = next(widget for widget in app.checkbox if widget.label == 'Диагностика: исторические уровни кандидатов')
-    show.uncheck().run()
-    assert not app.exception
-    hidden = json.loads(app.get('vega_lite_chart')[0].proto.spec)
-    assert candidate_levels(hidden) == []
-    hidden_rows = convert_arrow_bytes_to_pandas_df(app.get('vega_lite_chart')[0].proto.data.data)
-    pd.testing.assert_frame_equal(hidden_rows, confirmed_rows, check_exact=True)
     assert app.session_state['result'].cases == preserved
 
 

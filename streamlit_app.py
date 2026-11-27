@@ -123,12 +123,10 @@ def draw_result(result):
     chart_label = settings[1].radio("Вид графика", ["Свечи", "Линия Close"], horizontal=True)
     chart_type = "line" if chart_label == "Линия Close" else "candles"
     calendar_axis = settings[2].checkbox("Календарная ось", value=False)
-    with st.expander("Цвета и диагностика"):
+    with st.expander("Цвета подтверждения"):
         cols = st.columns(2)
         yellow = int(cols[0].number_input("Жёлтый с подтверждения №", 2, 49, DEFAULT_YELLOW_FROM))
         green = int(cols[1].number_input("Зелёный с подтверждения №", 3, 50, DEFAULT_GREEN_FROM))
-        show_candidate_levels = st.checkbox("Диагностика: исторические уровни кандидатов", False)
-        show_anchors = st.checkbox("Диагностика исходных CDF-якорей", False)
         st.caption("Возраст — число подтверждений подряд. Изменение цветов не меняет расчёт детектора.")
     if green <= yellow:
         st.info("Зелёная стадия должна начинаться позже жёлтой.")
@@ -136,7 +134,6 @@ def draw_result(result):
     view = compose_view(chosen, as_of, history_limit=None if history == "Все" else history,
                         contract=shown_contract)
     traffic = build_traffic(chosen, as_of, view, yellow_from=yellow, green_from=green)
-    candidate_view = build_candidates(chosen, as_of, view) if show_candidate_levels else None
     observation = observation_summary(view, traffic)
     current = view["current"]
     if view["coverage"][-1] == "warmup":
@@ -153,15 +150,8 @@ def draw_result(result):
     cols[0].metric("Подтверждений подряд", observation["phase_age"] or "—")
     cols[1].metric("Текущее окно", current.get("current_lookback") or "—")
     cols[2].metric("Подтверждено на графике", sum(s["state"] == "consolidating" for s in view["states"]))
-    st.altair_chart(interactive_traffic_chart(view, traffic, show_candidates=show_anchors,
-                                             candidates=candidate_view,
-                                             calendar_axis=calendar_axis,
+    st.altair_chart(interactive_traffic_chart(view, traffic, calendar_axis=calendar_axis,
                                              chart_type=chart_type), width="stretch")
-    if show_candidate_levels:
-        st.caption("Серые горизонтальные пунктирные линии — минимум и максимум исторического окна до сигнала. "
-                   "Они появляются с публикации кандидата; квадрат отмечает это закрытие. "
-                   "Последующие свечи могут занимать лишь часть исходного диапазона. "
-                   "В подсказке указаны размер и даты исходного окна. Показаны также кандидаты без подтверждения.")
     st.caption("Красный → жёлтый → зелёный показывают длительность подтверждения. Ранние цвета сохраняются. "
                "Зелёная рамка показывает диапазон закрытий подтверждённой фазы и впервые доступна на закрытии с ромбом; "
                "её пунктир означает, что окончание ещё неизвестно.")
@@ -206,9 +196,7 @@ def draw_result(result):
                             "consolidations.csv", "text/csv")
     cols[1].download_button("Консолидации JSON", json.dumps(exported, ensure_ascii=False, indent=2),
                             "consolidations.json", "application/json")
-    cols[2].download_button("График SVG", render_traffic_chart(view, traffic, show_candidates=show_anchors,
-                                                            candidates=candidate_view,
-                                                            chart_type=chart_type),
+    cols[2].download_button("График SVG", render_traffic_chart(view, traffic, chart_type=chart_type),
                             "consolidation-v12.svg", "image/svg+xml")
     with st.expander("Исходные кандидаты · все известные к выбранному моменту"):
         candidate_export = build_candidates(chosen, as_of, known)

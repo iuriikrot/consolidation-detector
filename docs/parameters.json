@@ -186,7 +186,6 @@
     "confirmation_coloring_starts_at": "first actual confirmed close; red is already-confirmed age 1",
     "green_frame_known_at": "actual green_from-th consecutive confirmation; diamond marker",
     "changes_calculation": false,
-    "show_historical_range_levels": false,
     "historical_range_levels": {
       "label": "исторический диапазон до сигнала",
       "style": "two thin gray dashed horizontal lines; no vertical sides and no fill",
@@ -207,7 +206,6 @@
       "history_crop": "preserve original publication clock; never synthesize marker at cropped left edge",
       "gaps": "split censored fragments; only observed contiguous stop completes observation",
       "roll": "stop historical levels for old contract; do not extend them into the new contract",
-      "main_chart_default": false,
       "completed": "observed contiguous ended close of raw candidate; does not mean confirmation",
       "first_confirmation_at": "independent actual first confirmation clock or null; completed=true and null is valid",
       "confirmed": "first_confirmation_at is present by as_of; not green maturity or quality label",
@@ -228,7 +226,15 @@
           "censored"
         ]
       },
-      "completed_without_confirmation_interpretation": "Завершён без подтверждения; observed ending, not expiration by timeout"
+      "completed_without_confirmation_interpretation": "Завершён без подтверждения; observed ending, not expiration by timeout",
+      "scope": "OHLC anchor calculation/table data; graphic style applies only to the optional low-level renderer API",
+      "public_page_visibility": {
+        "chart_layer": false,
+        "checkbox_control": false,
+        "raw_candidate_table": true,
+        "candidate_csv": true,
+        "candle_detail_and_observation_json": true
+      }
     },
     "green_frame_bounds": "min/max Close of the same consecutive confirmed v12 phase candles; OHLC bounds retained separately",
     "price_basis": "close",
@@ -251,7 +257,20 @@
     ],
     "frame_crossing_is_new_stop_rule": false,
     "bodies_and_wicks_may_leave_frame": true,
-    "ohlc_rewritten": false
+    "ohlc_rewritten": false,
+    "public_page_candidate_layers": false,
+    "public_page_anchor_layers": false,
+    "public_page_diagnostic_layer_controls": false,
+    "color_controls_label": "Цвета подтверждения",
+    "low_level_renderer_options": {
+      "parameters": [
+        "show_candidates",
+        "candidates"
+      ],
+      "retained": true,
+      "exposed_as_public_page_controls": false,
+      "changes_detector": false
+    }
   },
   "component_constants": {
     "weights": {
