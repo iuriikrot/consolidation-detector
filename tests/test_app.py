@@ -3,6 +3,7 @@ from pathlib import Path
 from copy import deepcopy
 import json
 from io import BytesIO
+from html.parser import HTMLParser
 
 import pandas as pd
 from streamlit.delta_generator import DeltaGenerator
@@ -12,6 +13,42 @@ from streamlit.testing.v1 import AppTest
 from consolidation_detector import load_csv
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_guide_fragment_navigation_uses_embedded_document_base_only(monkeypatch):
+    import streamlit as st
+
+    downloads = {}
+    original = st.download_button
+
+    def capture(label, data, *args, **kwargs):
+        if label == 'Скачать руководство HTML':
+            downloads['guide'] = data
+        return original(label, data, *args, **kwargs)
+
+    class Links(HTMLParser):
+        def __init__(self, body):
+            super().__init__()
+            self.bases, self.fragments = [], []
+            self.feed(body)
+
+        def handle_starttag(self, tag, attrs):
+            attrs = dict(attrs)
+            if tag == 'base':
+                self.bases.append(attrs)
+            if tag == 'a' and attrs.get('href', '').startswith('#'):
+                self.fragments.append(attrs['href'])
+
+    monkeypatch.setattr(st, 'download_button', capture)
+    app = AppTest.from_file(str(ROOT / 'streamlit_app.py'), default_timeout=60).run()
+    assert not app.exception
+    frame = next(item.proto for item in app.get('iframe') if 'определителю' in item.proto.alt)
+    embedded = Links(frame.srcdoc)
+    standalone = Links(downloads['guide'])
+    assert embedded.bases == [{'href': 'about:srcdoc', 'target': '_self'}]
+    assert not frame.src and not standalone.bases
+    assert embedded.fragments == standalone.fragments and embedded.fragments
+    assert downloads['guide'] == (ROOT / 'docs' / 'guide.html').read_text(encoding='utf-8')
 
 
 def test_upload_mode_offers_small_stock_and_continuous_csv_downloads(monkeypatch):

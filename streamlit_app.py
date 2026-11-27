@@ -359,7 +359,10 @@ def main():
         if guide.exists():
             raw = guide.read_text(encoding="utf-8")
             st.download_button("Скачать руководство HTML", raw, "consolidation-v12-guide.html", "text/html")
-            st.iframe(raw, height=1100, alt="Полное руководство по определителю консолидаций")
+            # srcdoc otherwise resolves fragment links against the app URL.
+            # Only the embedded copy needs this base; the download stays standalone.
+            embedded = raw.replace("<head>", '<head><base href="about:srcdoc" target="_self">', 1)
+            st.iframe(embedded, height=1100, alt="Полное руководство по определителю консолидаций")
         else:
             st.markdown((ROOT / "README.md").read_text())
     with chart_tab:
