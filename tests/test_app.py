@@ -35,9 +35,9 @@ def test_upload_mode_offers_small_stock_and_continuous_csv_downloads(monkeypatch
     assert set(payloads) == {'AAPL_15min_sample.csv', 'ES_continuous_15min_sample.csv'}
     stock = load_csv(BytesIO(payloads['AAPL_15min_sample.csv']))
     future = load_csv(BytesIO(payloads['ES_continuous_15min_sample.csv']))
-    assert len(stock) == len(future) == 160
+    assert len(stock) == len(future) == 20
     assert stock.contract.unique().tolist() == ['AAPL']
-    assert future.contract.tolist() == ['ESU5'] * 80 + ['ESZ5'] * 80
+    assert future.contract.tolist() == ['ESU5'] * 10 + ['ESZ5'] * 10
     for sample in (stock, future):
         assert sample.available_at.is_monotonic_increasing
         assert (sample.available_at > sample.time).all()
