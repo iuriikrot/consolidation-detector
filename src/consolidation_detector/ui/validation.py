@@ -82,8 +82,14 @@ def closed_bars(bars: list[dict], as_of) -> list[dict]:
             or prices["low"] > prices["high"]
         ):
             raise ValueError("Нарушены границы свечи OHLC.")
-        visible.append({"index": index, "time": stamp.isoformat(),
-                        "available_at": available.isoformat(), **prices})
+        item = {"index": index, "time": stamp.isoformat(),
+                "available_at": available.isoformat(), **prices}
+        if "contract" in bar:
+            contract = bar["contract"]
+            if not isinstance(contract, str) or not contract.strip():
+                raise ValueError("Контракт свечи должен быть непустой строкой.")
+            item["contract"] = contract
+        visible.append(item)
     if any(
         _utc(left["time"]) >= _utc(right["time"])
         or _utc(left["available_at"]) >= _utc(right["available_at"])

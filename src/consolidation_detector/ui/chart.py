@@ -15,6 +15,22 @@ from .validation import COLORS, STATES
 from .projection import indexed_visible_states as visible_states
 
 
+def _transition_record(previous, bar):
+    """Keep the bar start separate from the close which made a roll observable."""
+    old, new = previous.get("contract", ""), bar.get("contract", "")
+    return {"index": bar["index"], "time": bar["time"],
+            "available_at": bar["available_at"],
+            "time_label": str(bar["time"]), "available_at_label": str(bar["available_at"]),
+            "prev_contract": old, "contract": new,
+            "transition_label": f"{old} → {new}" if old != new else f"Новый участок: {new}"}
+
+
+def _contract_transitions(bars):
+    """Actual already-closed roll bars, never a replacement at a cropped left edge."""
+    return [_transition_record(previous, bar) for previous, bar in zip(bars, bars[1:])
+            if previous.get("contract", "") != bar.get("contract", "")]
+
+
 def project_case(case, as_of, *, visible_start=None, visible_end=None, history_limit=300):
     """Whitelist the closed prefix first, then crop prices and published states."""
     if history_limit is not None and (isinstance(history_limit, bool)
@@ -40,13 +56,20 @@ def project_case(case, as_of, *, visible_start=None, visible_end=None, history_l
     if history_limit is not None:
         bars = bars[-history_limit:]
     states = [by_index[bar["index"]] for bar in bars]
+    by_close = {bar["available_at"]: bar for bar in closed}
+    states = [({**state, "anchor_contract": by_close[state["candidate_known_at"]]["contract"]}
+               if state["episode_id"] is not None
+               and "contract" in by_close[state["candidate_known_at"]] else state)
+              for state in states]
     statuses = _coverage_states(bars, coverage_for_case(case))
     phases = []
     for state, status in zip(states, statuses):
         if state["state"] != "consolidating" or status != "calculated":
             continue
+        contract = all_by_index[state["idx"]].get("contract", case.get("contract", ""))
         if (phases and phases[-1]["phase_id"] == state["phase_id"]
                 and phases[-1]["episode_id"] == state["episode_id"]
+                and phases[-1]["contract"] == contract
                 and phases[-1]["end_idx"] + 1 == state["idx"]):
             phases[-1].update(end_idx=state["idx"], end_available_at=state["available_at"])
         else:
@@ -54,7 +77,8 @@ def project_case(case, as_of, *, visible_start=None, visible_end=None, history_l
             lookback = origin["current_lookback"]
             witness_index = origin["idx"] - lookback + 1
             phases.append({
-                "product": case["product"], "contract": case.get("contract", ""),
+                "product": case["product"],
+                "contract": all_by_index[origin["idx"]].get("contract", case.get("contract", "")),
                 "case_id": case["id"], "stream_id": case.get("stream_id", case["id"]),
                 "episode_id": state["episode_id"], "phase_id": state["phase_id"],
                 "candidate_known_at": state["candidate_known_at"],
@@ -69,24 +93,37 @@ def project_case(case, as_of, *, visible_start=None, visible_end=None, history_l
             })
     for phase in phases:
         phase["confirmed_closes"] = phase["end_idx"] - phase["start_idx"] + 1
-    return {"bars": bars, "states": states, "phases": phases, "coverage": statuses,
-            "current": states[-1] if states else None}
+    result = {"bars": bars, "states": states, "phases": phases, "coverage": statuses,
+              "current": states[-1] if states else None}
+    if case.get("price_mode") == "continuous":
+        result["price_mode"] = "continuous"
+        visible_indices = {bar["index"] for bar in bars}
+        result["contract_transitions"] = [row for row in _contract_transitions(closed)
+                                          if row["index"] in visible_indices]
+    return result
 
 
-def compose_view(cases, as_of, *, visible_start=None, visible_end=None, history_limit=300):
-    """Compose contracts without sharing anchors, phases, or source coordinates."""
+def compose_view(cases, as_of, *, visible_start=None, visible_end=None, history_limit=300,
+                 contract=None):
+    """Compose the causal prefix, then optionally filter actual displayed contracts.
+
+    A continuous-price case retains each candle's real contract. Filtering and
+    display cropping preserve its original calculation coverage and phase clocks.
+    """
     if history_limit is not None and (isinstance(history_limit, bool)
                                      or not isinstance(history_limit, int) or history_limit < 1):
         raise ValueError("Число показываемых свечей должно быть положительным.")
-    rows, phases, offset = [], [], 0
+    rows, phases, transitions, offset, continuous = [], [], [], 0, False
     for case in sorted(cases, key=lambda item: (_utc(item["bars"][0]["available_at"]), item["id"])):
+        continuous |= case.get("price_mode") == "continuous"
         projected = project_case(case, as_of, visible_start=visible_start,
                                  visible_end=visible_end, history_limit=None)
         for bar, state, status in zip(projected["bars"], projected["states"], projected["coverage"]):
+            actual_contract = bar.get("contract", case.get("contract", ""))
             bar = {**bar, "index": bar["index"] + offset, "source_index": bar["index"],
-                   "case_id": case["id"], "contract": case.get("contract", "")}
+                   "case_id": case["id"], "contract": actual_contract}
             state = {**state, "idx": state["idx"] + offset, "case_id": case["id"],
-                     "contract": case.get("contract", "")}
+                     "contract": actual_contract}
             for key in ("seed_start_idx", "seed_end_idx"):
                 if state.get(key) is not None:
                     state[key] += offset
@@ -96,22 +133,35 @@ def compose_view(cases, as_of, *, visible_start=None, visible_end=None, history_
                            "source_end_idx": phase["end_idx"],
                            "start_idx": phase["start_idx"] + offset,
                            "end_idx": phase["end_idx"] + offset})
+        transitions.extend({**row, "index": row["index"] + offset}
+                           for row in projected.get("contract_transitions", []))
         offset += len(case["bars"])
     rows.sort(key=lambda row: _utc(row[0]["available_at"]))
     if any(_utc(left[0]["available_at"]) >= _utc(right[0]["available_at"])
            for left, right in zip(rows, rows[1:])):
         raise ValueError("Контрактные участки содержат повторяющиеся закрытия.")
-    return crop_view({"bars": [row[0] for row in rows], "states": [row[1] for row in rows],
-                      "coverage": [row[2] for row in rows], "phases": phases,
-                      "current": rows[-1][1] if rows else None}, history_limit)
+    result = {"bars": [row[0] for row in rows], "states": [row[1] for row in rows],
+              "coverage": [row[2] for row in rows], "phases": phases,
+              "current": rows[-1][1] if rows else None}
+    if continuous:
+        result["price_mode"] = "continuous"
+        by_index = {row["index"]: row for row in transitions}
+        for row in _contract_transitions(result["bars"]):
+            by_index.setdefault(row["index"], row)
+        result["contract_transitions"] = sorted(by_index.values(), key=lambda row: row["index"])
+    return crop_view(result, history_limit, contract=contract)
 
 
-def crop_view(view, history_limit):
-    """Crop an already validated causal projection without validating it twice."""
+def crop_view(view, history_limit, *, contract=None):
+    """Filter and crop validated rows without changing their history or clocks."""
     if history_limit is not None and (isinstance(history_limit, bool)
                                      or not isinstance(history_limit, int) or history_limit < 1):
         raise ValueError("Число показываемых свечей должно быть положительным.")
     rows = list(zip(view["bars"], view["states"], view["coverage"]))
+    if contract is not None:
+        if not isinstance(contract, str) or not contract.strip():
+            raise ValueError("Фильтр контракта должен быть непустой строкой.")
+        rows = [row for row in rows if row[0].get("contract", "") == contract]
     if history_limit is not None:
         rows = rows[-history_limit:]
     by_index = {bar["index"]: bar for bar, _, _ in rows}
@@ -128,14 +178,28 @@ def crop_view(view, history_limit):
                         "end_available_at": by_index[last]["available_at"],
                         "confirmed_closes": len(indices)})
     clipped.sort(key=lambda phase: _utc(phase["start_available_at"]))
-    return {"bars": [row[0] for row in rows], "states": [row[1] for row in rows],
-            "coverage": [row[2] for row in rows], "phases": clipped,
-            "current": rows[-1][1] if rows else None}
+    result = {"bars": [row[0] for row in rows], "states": [row[1] for row in rows],
+              "coverage": [row[2] for row in rows], "phases": clipped,
+              "current": rows[-1][1] if rows else None}
+    if view.get("price_mode") == "continuous":
+        result["price_mode"] = "continuous"
+        result["contract_transitions"] = [row for row in view.get("contract_transitions", [])
+                                          if row["index"] in by_index]
+    return result
 
 
 def price_precision(view):
-    return max(2, min(10, max(-Decimal(str(bar[key])).as_tuple().exponent
-                             for bar in view["bars"] for key in ("open", "high", "low", "close"))))
+    precision = max(2, min(10, max(-Decimal(str(bar[key])).as_tuple().exponent
+                                 for bar in view["bars"] for key in ("open", "high", "low", "close"))))
+    if view.get("price_mode") != "continuous":
+        return precision
+    # Adjustment arithmetic can introduce long binary64 decimal tails. Keep
+    # continuous-price labels within the fixed chart gutter; source values and
+    # exports retain their full precision. Small FX prices need more decimals.
+    largest = max(bar[key] for bar in view["bars"] for key in ("open", "high", "low", "close"))
+    integer_digits = max(1, Decimal(str(largest)).adjusted() + 1)
+    cap = 9 if largest < 1 else max(2, 8 - integer_digits)
+    return min(precision, cap)
 
 
 def interactive_chart(view, *, show_candidates=False):
@@ -144,8 +208,13 @@ def interactive_chart(view, *, show_candidates=False):
         raise ValueError("Нет закрытых свечей.")
     precision = price_precision(view)
     number_format = f".{precision}f"
+    continuous = view.get("price_mode") == "continuous"
+    price_title = "Скорректированная цена" if continuous else "Исходная цена"
     cell_width = max(.05, min(12., 900 / len(view["bars"])))
     rows, confirmed, anchors, boundaries = [], [], [], []
+    if continuous:
+        boundaries.extend(view.get("contract_transitions", _contract_transitions(view["bars"])))
+    boundary_indices = {row["index"] for row in boundaries}
     for position, (bar, state, status) in enumerate(zip(view["bars"], view["states"], view["coverage"])):
         row = {key: bar[key] for key in ("open", "high", "low", "close", "time", "available_at")}
         # Vega converts the temporal x field to milliseconds. Keep a separate
@@ -165,12 +234,17 @@ def interactive_chart(view, *, show_candidates=False):
                               "phase_known_at": state["phase_known_at"],
                               "first_confirmation_at": state["first_confirmation_at"],
                               "phase_id": state["phase_id"], "contract": bar.get("contract", "")})
-        if show_candidates and state["episode_id"] is not None:
+        if (show_candidates and state["episode_id"] is not None
+                and state.get("anchor_contract", bar.get("contract", "")) == bar.get("contract", "")):
             anchors.append({"available_at": bar["available_at"],
                             "anchor_low": state["anchor_low"], "anchor_high": state["anchor_high"],
                             "candidate_known_at": state["candidate_known_at"]})
-        if position and bar.get("case_id") != view["bars"][position - 1].get("case_id"):
-            boundaries.append({"available_at": bar["available_at"], "contract": bar.get("contract", "")})
+        if position and (bar.get("case_id") != view["bars"][position - 1].get("case_id")
+                         or bar.get("contract", "") != view["bars"][position - 1].get("contract", "")):
+            if not continuous:
+                boundaries.append({"available_at": bar["available_at"], "contract": bar.get("contract", "")})
+            elif bar["index"] not in boundary_indices:
+                boundaries.append(_transition_record(view["bars"][position - 1], bar))
     tooltip = [alt.Tooltip("contract:N", title="Контракт"),
                alt.Tooltip("available_at_label:N", title="Закрытие UTC"),
                *[alt.Tooltip(f"{key}:Q", title=key.upper(), format=number_format)
@@ -182,11 +256,11 @@ def interactive_chart(view, *, show_candidates=False):
         x=alt.X("available_at:T", title="Закрытие свечи · UTC", scale=alt.Scale(type="utc"),
                 axis=alt.Axis(format="%d.%m %H:%M", labelOverlap=True)), tooltip=tooltip)
     colors = alt.condition(alt.datum.up, alt.value("#334155"), alt.value("#9f1239"))
-    wick = base.mark_rule().encode(y=alt.Y("low:Q", title="Исходная цена", scale=alt.Scale(zero=False),
+    wick = base.mark_rule().encode(y=alt.Y("low:Q", title=price_title, scale=alt.Scale(zero=False),
                                           axis=alt.Axis(format=number_format)),
                                    y2="high:Q", color=colors)
     bodies = base.mark_bar(size=max(.4, min(12., 800 / len(rows)))).encode(
-        y=alt.Y("body_low:Q", title="Исходная цена", scale=alt.Scale(zero=False),
+        y=alt.Y("body_low:Q", title=price_title, scale=alt.Scale(zero=False),
                 axis=alt.Axis(format=number_format)), y2="body_high:Q", color=colors)
     green = alt.Chart(alt.Data(values=confirmed)).mark_rect(color="#0f766e", opacity=.12, width=cell_width).encode(
         x=alt.X("available_at:T", scale=alt.Scale(type="utc")),
@@ -201,10 +275,27 @@ def interactive_chart(view, *, show_candidates=False):
                 tooltip=[alt.Tooltip("candidate_known_at:N", title="CDF-кандидат опубликован UTC")]))
     layers.extend([wick, bodies])
     if boundaries:
+        boundary_tooltip = ([alt.Tooltip("prev_contract:N", title="Предыдущий контракт"),
+                             alt.Tooltip("contract:N", title="Новый контракт"),
+                             alt.Tooltip("time_label:N", title="Начало первой новой свечи UTC"),
+                             alt.Tooltip("available_at_label:N", title="Первое закрытие · переход виден с UTC")]
+                            if continuous else [alt.Tooltip("contract:N", title="Новый контрактный участок")])
         layers.append(alt.Chart(alt.Data(values=boundaries)).mark_rule(
             color="#64748b", strokeDash=[3, 4]).encode(
                 x=alt.X("available_at:T", scale=alt.Scale(type="utc")),
-                tooltip=[alt.Tooltip("contract:N", title="Новый контрактный участок")]))
+                tooltip=boundary_tooltip))
+        if continuous:
+            positions = {bar["index"]: position for position, bar in enumerate(view["bars"])}
+            transitions = [row for row in boundaries if row["prev_contract"] != row["contract"]]
+            for align, dx, right_half in (("left", 6, False), ("right", -6, True)):
+                labels = [row for row in transitions
+                          if (positions[row["index"]] >= len(view["bars"]) / 2) == right_half]
+                if labels:
+                    layers.append(alt.Chart(alt.Data(values=labels)).mark_text(
+                        align=align, baseline="top", dx=dx, dy=5, fontSize=11,
+                        fontWeight=600, color="#475569", clip=True).encode(
+                            x=alt.X("available_at:T", scale=alt.Scale(type="utc")),
+                            y=alt.value(0), text=alt.Text("transition_label:N"), tooltip=boundary_tooltip))
     pan_zoom = alt.selection_interval(name="cdf_pan_zoom", bind="scales", encodings=["x"])
     candles = alt.layer(*layers).properties(height=380).add_params(pan_zoom)
     timeline = alt.Chart().mark_rect(width=cell_width).encode(
@@ -232,9 +323,14 @@ def render_product_chart(view, *, show_candidates=False):
     y = lambda price: 412 - (price - low) / (high - low) * 382
     step = 1086 / len(bars)
     offsets = {bar["index"]: position for position, bar in enumerate(bars)}
+    continuous = view.get("price_mode") == "continuous"
+    transition_by_index = ({row["index"]: row for row in
+                            view.get("contract_transitions", _contract_transitions(bars))}
+                           if continuous else {})
+    aria = "Скорректированные OHLC и подтверждённые состояния" if continuous else "Исходные OHLC и подтверждённые состояния"
     markup = [
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 480" '
-        'role="img" aria-label="Исходные OHLC и подтверждённые состояния" '
+        f'role="img" aria-label="{aria}" '
         'style="width:100%;height:auto;background:#f8fafc;border-radius:8px">',
         '<style>text{font-family:system-ui,sans-serif;fill:#475569;font-size:12px}</style>',
     ]
@@ -252,11 +348,13 @@ def render_product_chart(view, *, show_candidates=False):
                           'height="382" fill="#cbd5e1" fill-opacity="0.22"/></g>')
     if show_candidates:
         anchors = {}
-        for state in states:
-            if state["episode_id"] is not None:
-                anchors.setdefault((state.get("case_id"), state["episode_id"]), state)
+        anchor_states = [state for bar, state in zip(bars, states)
+                         if state["episode_id"] is not None
+                         and state.get("anchor_contract", bar.get("contract", "")) == bar.get("contract", "")]
+        for state in anchor_states:
+            anchors.setdefault((state.get("case_id"), state["episode_id"]), state)
         for identifier, state in anchors.items():
-            positions = [offsets[item["idx"]] for item in states
+            positions = [offsets[item["idx"]] for item in anchor_states
                          if (item.get("case_id"), item["episode_id"]) == identifier]
             # The gray band starts at the first published state in this view;
             # its historical seed does not become a signal in the past.
@@ -287,17 +385,41 @@ def render_product_chart(view, *, show_candidates=False):
                       f'y2="{y(bar["low"]):.2f}" stroke="{color}" stroke-width="0.8"/>'
                       f'<rect x="{x - width / 2:.2f}" y="{top:.2f}" width="{width:.2f}" '
                       f'height="{max(bottom - top, .7):.2f}" fill="{color}"/></g>')
-        if position and bar.get("case_id") != bars[position - 1].get("case_id"):
-            markup.append(f'<g class="contract-boundary"><title>Новый контрактный участок: '
-                          f'{escape(str(bar.get("contract", "")))}</title>'
-                          f'<line x1="{90 + position * step:.2f}" x2="{90 + position * step:.2f}" '
-                          'y1="30" y2="412" stroke="#64748b" stroke-dasharray="3 4"/></g>')
+        adjacent_boundary = position and (bar.get("case_id") != bars[position - 1].get("case_id")
+                                          or bar.get("contract", "") != bars[position - 1].get("contract", ""))
+        if adjacent_boundary or bar["index"] in transition_by_index:
+            if continuous:
+                transition = transition_by_index.get(bar["index"])
+                if transition is None:
+                    transition = _transition_record(bars[position - 1], bar)
+                title = (f"{transition['transition_label']} | Начало первой новой свечи UTC: "
+                         f"{transition['time']} | Первое закрытие; переход виден с UTC: "
+                         f"{transition['available_at']}")
+                boundary_x = 90 + (position + .5) * step
+                markup.append(f'<g class="contract-boundary" data-known-at="{escape(str(transition["available_at"]))}">'
+                              f'<title>{escape(title)}</title><line x1="{boundary_x:.2f}" x2="{boundary_x:.2f}" '
+                              'y1="30" y2="412" stroke="#64748b" stroke-dasharray="3 4"/>')
+                if transition["prev_contract"] != transition["contract"]:
+                    right_half = position >= len(bars) / 2
+                    label_x = boundary_x - 6 if right_half else boundary_x + 6
+                    anchor = "end" if right_half else "start"
+                    markup.append(f'<text class="contract-transition-label" x="{label_x:.2f}" y="38" '
+                                  f'text-anchor="{anchor}" dominant-baseline="hanging" '
+                                  'style="font-size:11px;font-weight:600">'
+                                  f'{escape(transition["transition_label"])}</text>')
+                markup.append('</g>')
+            else:
+                markup.append(f'<g class="contract-boundary"><title>Новый контрактный участок: '
+                              f'{escape(str(bar.get("contract", "")))}</title>'
+                              f'<line x1="{90 + position * step:.2f}" x2="{90 + position * step:.2f}" '
+                              'y1="30" y2="412" stroke="#64748b" stroke-dasharray="3 4"/></g>')
     for position in sorted({0, len(bars) // 2, len(bars) - 1}):
         stamp = _utc(bars[position]["available_at"])
         anchor = "start" if position == 0 else "end" if position == len(bars) - 1 else "middle"
         markup.append(f'<text x="{90 + (position + .5) * step:.2f}" y="438" '
                       f'text-anchor="{anchor}">{stamp:%d.%m.%Y %H:%M}</text>')
-    markup.append('<text x="90" y="464">UTC · исходные цены OHLC · зелёный: подтверждённые закрытия</text></svg>')
+    price_label = "скорректированные OHLC" if continuous else "исходные цены OHLC"
+    markup.append(f'<text x="90" y="464">UTC · {price_label} · зелёный: подтверждённые закрытия</text></svg>')
     return "".join(markup)
 
 

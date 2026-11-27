@@ -176,7 +176,9 @@
       0.5,
       0.35,
       0.35
-    ]
+    ],
+    "minimum_history_scope": "Start of each price-history segment: every contract in raw; hard boundaries only in continuous.",
+    "continuous_roll": "Existing coherent pre-roll prices count toward max(40,L), up-to-8L analog history and 9L+59 context; no extra 40/50 warmup solely for a contract roll."
   },
   "display": {
     "yellow_from": 3,
@@ -282,8 +284,51 @@
   },
   "raw_admission": {
     "selection": "longest eligible supported length; try shorter when longer is inadmissible",
-    "seed_start": "strictly after the previous episode last accepted observation",
+    "seed_start": "strictly after previous episode last accepted observation within the same contract and hard segment; old-contract barrier resets on roll",
     "publication_close": "inside inclusive original seed low/high",
     "replacement_on_stop_close": false
+  },
+  "input_modes": {
+    "raw": {
+      "default": true,
+      "prices": "unadjusted contract OHLC",
+      "price_history_on_contract_roll": "reset",
+      "raw_pair_and_candidate_on_roll": "reset",
+      "confirmation_and_display_age_on_roll": "reset"
+    },
+    "continuous": {
+      "default": false,
+      "prices": "caller-supplied coherent adjusted OHLC; actual contract identities preserved",
+      "price_history_on_contract_roll": "preserve for features, score seeds and current geometry",
+      "raw_pair_and_candidate_on_roll": "reset; no old candidate or stable pair carried over",
+      "confirmation_and_display_age_on_roll": "reset; collect fresh compatible proofs"
+    },
+    "hard_boundaries": {
+      "segment_change": "reset all history in both modes",
+      "valid_false": "exclude row and reset all history in both modes"
+    },
+    "automatic_price_adjustment": false,
+    "thresholds_and_weights_differ_by_mode": false
+  },
+  "io": {
+    "parquet_extra": "pyarrow",
+    "merge_session_parts": {
+      "default": false,
+      "explicit_interval_required": true,
+      "same_bar_key": "same UTC time; same actual contract",
+      "part_order": "session_end_date",
+      "ohlc": "open first, high max, low min, close last",
+      "volume_and_transactions": "sum if present; unused by detector",
+      "factor": "must be equal; retain as supplied, never apply again",
+      "available_at": "max(time+interval, supplied part availability times)",
+      "reject": [
+        "duplicate same session part",
+        "different contracts in one bar",
+        "different factors",
+        "invalid OHLC or activity values"
+      ],
+      "creates_missing_bars": false
+    },
+    "roll_detection": "adjacent actual contract values; no manually supplied roll dates required"
   }
 }

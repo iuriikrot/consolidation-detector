@@ -43,6 +43,7 @@ def build_candidates(cases, as_of, visible_view):
             "true_publication_available_at": state["candidate_known_at"],
             "true_publication_idx": publication["index"],
             "first_confirmation_at": None,
+            "contract": publication.get("contract", ""),
             "low": state["anchor_low"], "high": state["anchor_high"],
         })
         if state["first_confirmation_at"] is not None:
@@ -64,7 +65,11 @@ def build_candidates(cases, as_of, visible_view):
         for bar, state, coverage in history:
             source = bar["source_index"]
             consecutive = previous is not None and previous["source_index"] + 1 == source
-            if active is not None and not consecutive:
+            contract_changed = (previous is not None
+                                and previous.get("contract", "") != bar.get("contract", ""))
+            if active is not None and contract_changed:
+                finish(reason="contract_change")
+            elif active is not None and not consecutive:
                 finish(reason="source_index_gap")
             if coverage != "calculated":
                 finish(reason="calculation_gap")
@@ -76,7 +81,8 @@ def build_candidates(cases, as_of, visible_view):
                 finish(completed=stopped,
                        ended_known_at=bar["available_at"] if stopped else None,
                        reason=None if stopped else "observation_interrupted")
-            if state["anchor_alive"]:
+            if (state["anchor_alive"]
+                    and facts[owner]["contract"] == bar.get("contract", "")):
                 if active is None:
                     candidate_at = facts[owner]["candidate_known_at"]
                     active = {
@@ -108,6 +114,8 @@ def build_candidates(cases, as_of, visible_view):
         if any(bar[field] != original[field] for field in
                ("index", "time", "available_at", "open", "high", "low", "close")):
             raise ValueError("Candidate view does not match closed history.")
+        if bar.get("contract", "") != original.get("contract", ""):
+            raise ValueError("Candidate contract does not match closed history.")
         visible_by_case.setdefault(bar["case_id"], []).append(bar)
         if (coverage == "calculated" and state["episode_id"] is not None
                 and bar["available_at"] == state["candidate_known_at"]):

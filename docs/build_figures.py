@@ -1,4 +1,4 @@
-"""Rebuild causal AAPL snapshots and its component chart, without scoring."""
+"""Rebuild causal AAPL snapshots and the continuous ES roll view, without scoring."""
 import gzip
 import hashlib
 import html
@@ -82,8 +82,41 @@ def main():
         '</g></svg>'
     ])
     (ASSETS / "AAPL_components.svg").write_text("\n".join(svg))
+    roll_source = ROOT / "examples" / "results" / "ES_continuous_roll_15min.json.gz"
+    roll_payload = json.loads(gzip.decompress(roll_source.read_bytes()))
+    roll_cases = roll_payload["cases"]
+    roll_case = roll_cases[0]
+    roll_index = next(index for index in range(1, len(roll_case["bars"]))
+                      if roll_case["bars"][index]["contract"] != roll_case["bars"][index - 1]["contract"])
+    roll_cutoff = roll_case["bars"][-1]["available_at"]
+    roll_view = compose_view(roll_cases, roll_cutoff, history_limit=120)
+    roll_traffic = build_traffic(roll_cases, roll_cutoff, roll_view)
+    roll_candidates = build_candidates(roll_cases, roll_cutoff, roll_view)
+    assert all(not (box["start_idx"] < roll_index <= box["end_idx"])
+               for box in [*roll_traffic["boxes"], *roll_candidates["boxes"]])
+    (ASSETS / "ES_continuous_roll.svg").write_text(render_traffic_chart(
+        roll_view, roll_traffic, show_candidates=False, candidates=roll_candidates))
+    roll_record = {
+        "input": "examples/ES_continuous_roll_15min.csv",
+        "input_sha256": hashlib.sha256((ROOT / "examples" / "ES_continuous_roll_15min.csv").read_bytes()).hexdigest(),
+        "calculation": "examples/results/ES_continuous_roll_15min.json.gz",
+        "calculation_sha256": hashlib.sha256(roll_source.read_bytes()).hexdigest(),
+        "asset": "assets/ES_continuous_roll.svg",
+        "price_mode": "continuous",
+        "cutoff": roll_cutoff,
+        "calculated_bars": len(roll_case["bars"]),
+        "displayed_bars": len(roll_view["bars"]),
+        "contract_roll_index": roll_index,
+        "preceding_closed_bars_at_roll": roll_index,
+        "first_new_bar_start": roll_case["bars"][roll_index]["time"],
+        "first_new_available_at": roll_case["bars"][roll_index]["available_at"],
+        "scored_lookbacks_at_roll": sorted(row["lookback"] for row in roll_payload["scores"]
+                                             if row["decision_idx"] == roll_index),
+        "candidate_or_phase_frames_cross_roll": False,
+        "no_new_scoring_calls": True,
+    }
     (ROOT / "docs" / "figure_provenance.json").write_text(json.dumps({
-        "schema_version": 2,
+        "schema_version": 3,
         "real_examples": {
             "input": "examples/AAPL_15min.csv",
             "input_sha256": hashlib.sha256((ROOT / "examples" / "AAPL_15min.csv").read_bytes()).hexdigest(),
@@ -102,7 +135,8 @@ def main():
             "neutral_candidate_frame_starts_at": "publication close, never historical seed start",
             "historical_seed_diagnostics": False,
         },
-        "synthetic": ["assets/geometry_metric.svg", "assets/recognition_clocks.svg"],
+        "continuous_roll_example": roll_record,
+        "synthetic": ["assets/geometry_metric.svg", "assets/recognition_clocks.svg", "assets/roll_history.svg"],
         "conceptual": ["assets/pipeline.svg", "assets/warmup_context.svg"],
         "rebuild": "python docs/build_figures.py",
     }, ensure_ascii=False, indent=2) + "\n")

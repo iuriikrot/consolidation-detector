@@ -167,24 +167,37 @@ class AnalysisResult:
         view = compose_view(self.cases, cutoff, history_limit=None)
         return json_safe({"kind": "published-consolidation-phases", "version": "12.0.0",
                           "run_id": self.metadata["run_id"], "as_of": cutoff,
+                          "price_mode": self.metadata.get("price_mode", "raw"),
                           "phases": view["phases"]})
 
 
 def analyze(data: pd.DataFrame, *, as_of=None, interval=None,
+            price_mode: str = "raw",
             progress: Callable[[int, int], None] | None = None) -> AnalysisResult:
     """Calculate final v12 on every eligible closed bar, without fitting a threshold.
 
-    Required: timezone-aware time/available_at and positive raw OHLC. Optional:
-    symbol (one stream), contract (resets on roll), segment (explicit barriers),
-    valid (boolean; false rows are excluded and reset history). Missing periods
-    alone do not reset: callers know the instrument's session calendar.
+    ``price_mode='raw'`` uses separate contract histories, preserving the
+    original profile. ``'continuous'`` accepts an already adjusted coherent
+    series, retains feature/scoring history across real contract changes, and
+    restarts anchors and confirmation proofs at every roll. It never performs
+    price adjustment or chooses a roll schedule itself. Real contract labels
+    are required in this mode. Explicit segment/valid barriers reset both
+    history and state in either mode. Missing periods alone do not reset:
+    callers know the instrument's session calendar.
     ``progress(done, total)`` reports actual original scorer calls.
     """
     from .core.scoring import score_bars
+    from .core.continuous import score_continuous_bars
     from .core.policy import derive_product_policy
 
+    if price_mode not in ("raw", "continuous"):
+        raise ValueError("price_mode must be 'raw' or 'continuous'.")
+    if price_mode == "continuous" and (not isinstance(data, pd.DataFrame) or "contract" not in data):
+        raise ValueError("Continuous input requires the real contract column; retain contract identifiers at rolls.")
     frame, cutoff, product = _closed_frame(data, as_of=as_of, interval=interval)
-    changes = frame["contract"].ne(frame["contract"].shift())
+    changes = pd.Series(False, index=frame.index)
+    if price_mode == "raw":
+        changes |= frame["contract"].ne(frame["contract"].shift())
     if "segment" in frame:
         changes |= frame["segment"].ne(frame["segment"].shift())
     changes |= ~frame["valid"] | ~frame["valid"].shift(fill_value=False)
@@ -197,12 +210,16 @@ def analyze(data: pd.DataFrame, *, as_of=None, interval=None,
     for number, group in enumerate(groups):
         bars = json_safe(group[["time", "available_at", "contract", "input_index", *OHLC]].to_dict("records"))
         identity = json.dumps(bars, sort_keys=True, separators=(",", ":"), allow_nan=False)
-        stream_id = f"{product}|{group['contract'].iloc[0]}|{bars[0]['time']}|segment-{number}"
+        label = str(group['contract'].iloc[0]) if price_mode == "raw" else "price-mode=continuous"
+        stream_id = f"{product}|{label}|{bars[0]['time']}|segment-{number}"
         identifier = "v12-" + hashlib.sha256(stream_id.encode()).hexdigest()[:24]
-        matrix, measured = score_bars(group, group["available_at"], as_of=cutoff,
-                                     progress=(lambda n, _total: progress(done_before + n, total)) if progress else None)
+        scorer = score_bars if price_mode == "raw" else score_continuous_bars
+        matrix, measured = scorer(group, group["available_at"], as_of=cutoff,
+                                 progress=(lambda n, _total: progress(done_before + n, total)) if progress else None)
         values = _matrix_values(group, matrix)
-        derived = derive_product_policy(group, values, group["available_at"], as_of=cutoff, stream_id=stream_id)
+        policy_kwargs = {"preserve_history": True} if price_mode == "continuous" else {}
+        derived = derive_product_policy(group, values, group["available_at"], as_of=cutoff,
+                                        stream_id=stream_id, **policy_kwargs)
         matrix = matrix.copy()
         matrix["case_id"] = identifier
         matrices.append(matrix)
@@ -216,17 +233,19 @@ def analyze(data: pd.DataFrame, *, as_of=None, interval=None,
                     "calculated_ranges": [{"start_idx": 40, "end_idx": len(group) - 1}] if len(group) > 40 else [],
                     "score_attempts": len(matrix), "status_counts": measured["status_counts"]}
         cases.append({"id": identifier, "stream_id": stream_id, "product": product,
-                      "contract": str(group["contract"].iloc[0]), "bars": bars,
+                      "contract": str(group["contract"].iloc[0]) if price_mode == "raw" else "continuous", "bars": bars,
                       "states": json_safe(derived["states"]), "events": json_safe(derived["events"]),
                       "transitions": json_safe(derived["transitions"]),
                       "coverage": coverage, "evaluation_start_idx": 40,
                       "input_sha256": hashlib.sha256(identity.encode()).hexdigest()})
+        if price_mode == "continuous":
+            cases[-1]["price_mode"] = "continuous"
         measurements.append(measured)
         done_before += measured["actual_call_count"]
     if progress:
         progress(done_before, total)
     code_hash = implementation_hash()
-    run_id = hashlib.sha256(json.dumps([code_hash, product,
+    run_id = hashlib.sha256(json.dumps([code_hash, product, price_mode,
         [(c["stream_id"], c["input_sha256"]) for c in cases]]).encode()).hexdigest()
     join = lambda tables: pd.concat(tables, ignore_index=True) if tables else pd.DataFrame()
     measurement = {"actual_call_count": done_before, "expected_calls": total,
@@ -235,7 +254,10 @@ def analyze(data: pd.DataFrame, *, as_of=None, interval=None,
     metadata = {"version": "12.0.0", "as_of": cutoff.isoformat(), "product": product,
                 "run_id": run_id, "implementation_sha256": code_hash,
                 "raw_threshold": .45, "lookbacks": list(LOOKBACKS), "warmup_previous_bars": 40,
-                "gap_policy": "reset only at contract, explicit segment or valid=false barriers",
+                "price_mode": price_mode,
+                "history_policy": "preserve across contract rolls" if price_mode == "continuous" else "reset on contract rolls",
+                "phase_policy": "new anchor and fresh confirmation after contract roll",
+                "gap_policy": "explicit segment and valid=false reset all history and state",
                 "quality_is_not_probability": True}
     return AnalysisResult(frame, join(matrices), [s for c in cases for s in c["states"]],
                           join(events), join(evidence), measurement, cases, metadata)

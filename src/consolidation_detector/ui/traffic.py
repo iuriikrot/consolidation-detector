@@ -82,7 +82,11 @@ def build_traffic(cases, as_of, visible_view, *, yellow_from=3, green_from=5):
         for bar, state, coverage in history:
             source = bar["source_index"]
             consecutive = previous is not None and previous["source_index"] + 1 == source
-            if active is not None and not consecutive:
+            contract_changed = (previous is not None
+                                and previous.get("contract", "") != bar.get("contract", ""))
+            if active is not None and contract_changed:
+                finish(reason="contract_change")
+            elif active is not None and not consecutive:
                 finish(reason="source_index_gap")
             if coverage != "calculated":
                 finish(reason="calculation_gap")
@@ -138,6 +142,8 @@ def build_traffic(cases, as_of, visible_view, *, yellow_from=3, green_from=5):
         if any(bar[field] != full_bar[field] for field in
                ("index", "time", "available_at", "open", "high", "low", "close")):
             raise ValueError("Видимая свеча не соответствует исходной закрытой истории.")
+        if bar.get("contract", "") != full_bar.get("contract", ""):
+            raise ValueError("Контракт видимой свечи не соответствует исходной истории.")
         visible.append(dict(maturity[key]))
         visible_by_case.setdefault(bar["case_id"], []).append(bar)
 

@@ -1,10 +1,10 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "real_examples": {
     "input": "examples/AAPL_15min.csv",
     "input_sha256": "38aa25949fb5c5dc8c598983a18158b9b1b353077b7a9e37a1a54c9f0d0ca20c",
     "calculation": "examples/results/AAPL_15min.json.gz",
-    "calculation_sha256": "ca05f2fbbec3a4dd42409b3dab3a80fbfb50fdc3eefed3704dab4a77f7247ede",
+    "calculation_sha256": "c19a3c71a1bdc34d37c02708902b2accf4d19aaac0cca7ce027902e9db592c34",
     "cutoff": "2025-10-02T18:45:00+00:00",
     "candidate_known_at": "2025-10-02T17:30:00+00:00",
     "first_confirmation_at": "2025-10-02T17:45:00+00:00",
@@ -56,9 +56,34 @@
     "neutral_candidate_frame_starts_at": "publication close, never historical seed start",
     "historical_seed_diagnostics": false
   },
+  "continuous_roll_example": {
+    "input": "examples/ES_continuous_roll_15min.csv",
+    "input_sha256": "d50f5c5ed1867c2e2b5389c7e896dcdf5fb7e891703ba8286bd54e912bcd3aee",
+    "calculation": "examples/results/ES_continuous_roll_15min.json.gz",
+    "calculation_sha256": "52215576280641421e3b717c909129acae8208c7255f6afc6fe1bbfa1a20790b",
+    "asset": "assets/ES_continuous_roll.svg",
+    "price_mode": "continuous",
+    "cutoff": "2025-09-16T18:00:00+00:00",
+    "calculated_bars": 600,
+    "displayed_bars": 120,
+    "contract_roll_index": 520,
+    "preceding_closed_bars_at_roll": 520,
+    "first_new_bar_start": "2025-09-15T22:00:00+00:00",
+    "first_new_available_at": "2025-09-15T22:15:00+00:00",
+    "scored_lookbacks_at_roll": [
+      8,
+      12,
+      20,
+      32,
+      50
+    ],
+    "candidate_or_phase_frames_cross_roll": false,
+    "no_new_scoring_calls": true
+  },
   "synthetic": [
     "assets/geometry_metric.svg",
-    "assets/recognition_clocks.svg"
+    "assets/recognition_clocks.svg",
+    "assets/roll_history.svg"
   ],
   "conceptual": [
     "assets/pipeline.svg",

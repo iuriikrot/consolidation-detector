@@ -21,9 +21,14 @@ No dependency on Optuna, sklearn, or backtest_loader remains in this subset.
 The public adapter is [adapter.py](../../core/adapter.py), and its measured
 execution is [scoring.py](../../core/scoring.py). Original scoring formulas
 and class bodies remain unchanged. All eight weights are fixed to 1/8.
-Each contract boundary resets feature history. Decision i scores bars
-i-L through i-1 and publishes at the supplied close of bar i. The adapter
-requires max(40, L) preceding bars. A score is a heuristic, not a probability.
+The default `raw` input mode resets feature history at each contract boundary.
+The explicit `continuous` wrapper keeps the same scorer on one consistently
+adjusted price history while real contract identifiers reset anchors, phases
+and confirmation proofs. See [continuous.py](../../core/continuous.py).
+Decision i scores bars i-L through i-1 and publishes at the supplied close of
+bar i. The adapter requires max(40, L) preceding bars in the current price-history
+segment; continuous mode does not restart this warmup at an ordinary roll.
+A score is a heuristic, not a probability.
 
 Pure helper values are memoized only within one immutable feature frame;
 duplicate close clocks disable memoization. The final v12 state policy is

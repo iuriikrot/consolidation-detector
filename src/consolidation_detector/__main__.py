@@ -13,8 +13,10 @@ def main():
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--interval", help="Only needed if available_at is absent, e.g. 15min")
     parser.add_argument("--as-of", help="Timezone-aware historical cutoff")
+    parser.add_argument("--price-mode", choices=("raw", "continuous"), default="raw",
+                        help="Continuous input retains analytical history and resets signals on contract rolls.")
     args = parser.parse_args()
-    result = analyze(load_csv(args.csv, interval=args.interval), as_of=args.as_of)
+    result = analyze(load_csv(args.csv, interval=args.interval), as_of=args.as_of, price_mode=args.price_mode)
     args.output.write_text(json.dumps(result.to_dict(), ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8")
     print(f"Closed bars: {result.measurement['valid_rows']}; original calls: {result.measurement['actual_call_count']}")
 

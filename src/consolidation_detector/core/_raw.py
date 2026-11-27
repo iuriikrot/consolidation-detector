@@ -62,6 +62,7 @@ class _PreparedCase:
     full_context: np.ndarray
     geometry: object
     gate_pass: object
+    preserve_history: bool = False
 
     def __len__(self):
         return len(self.close)
@@ -74,14 +75,18 @@ class _PreparedCase:
                 "unavailable_original_scores": eligible - finite}
 
 
-def prepare_research_case(bars, scores, available_at, as_of=None):
+def prepare_research_case(bars, scores, available_at, as_of=None, *, preserve_history=False):
     """Validate only the known prefix and cache its exact original seed geometry.
 
     ``scores`` has one row per input candle and columns in DEFAULT_LOOKBACKS
     order. NaN means unavailable; finite scores are required to be in [0,1]
-    and absent before the adapter's per-contract max(40,L) first decision.
-    Future OHLC and future score values are not converted or inspected.
+    and absent before the adapter's max(40,L) first decision. By default that
+    warmup restarts per contract. Explicit continuous history instead starts
+    once per supplied hard-barrier group; contract labels still mark raw
+    lifecycle boundaries. Future OHLC and scores are never inspected.
     """
+    if not isinstance(preserve_history, (bool, np.bool_)):
+        raise ValueError("preserve_history must be boolean.")
     frame, closes, segments = _closed_input(bars, available_at, as_of)
     raw = np.asarray(scores)
     if raw.ndim != 2 or raw.shape != (len(bars), len(DEFAULT_LOOKBACKS)):
@@ -94,8 +99,13 @@ def prepare_research_case(bars, scores, available_at, as_of=None):
         raise ValueError("Finite original scores must lie in [0,1]; infinities are invalid.")
     n, columns = values.shape
     segment_start = np.zeros(n, dtype=np.int64)
-    for i in range(1, n):
-        segment_start[i] = i if segments[i] != segments[i-1] else segment_start[i-1]
+    if not preserve_history:
+        for i in range(1, n):
+            segment_start[i] = i if segments[i] != segments[i-1] else segment_start[i-1]
+    # The caller supplies a consistently scaled continuous stream. Real
+    # contract labels remain lifecycle boundaries, but do not prohibit a
+    # price-only diagnostic from using either side of a roll in this mode.
+    geometry_frame = frame.drop(columns="contract", errors="ignore") if preserve_history else frame
     eligible = np.zeros((n, columns), dtype=bool)
     seed_high = np.full((n, columns), np.nan)
     seed_low = np.full((n, columns), np.nan)
@@ -109,7 +119,7 @@ def prepare_research_case(bars, scores, available_at, as_of=None):
             if local < max(CDF_WARMUP_BARS, length):
                 continue
             eligible[i, j] = True
-            seed = frame.iloc[i-length:i]
+            seed = geometry_frame.iloc[i-length:i]
             features = range_geometry(seed)
             if geometry is None:
                 geometry = {key: np.full((n, columns), np.nan) for key in features}
@@ -129,7 +139,7 @@ def prepare_research_case(bars, scores, available_at, as_of=None):
     prices = {name: frame[name].to_numpy(dtype=float) for name in ("open", "high", "low", "close")}
     publication_tr = prices["high"] - prices["low"]
     for i in range(1, n):
-        if segments[i] == segments[i-1]:
+        if preserve_history or segments[i] == segments[i-1]:
             publication_tr[i] = max(publication_tr[i], abs(prices["high"][i] - prices["close"][i-1]),
                                     abs(prices["low"][i] - prices["close"][i-1]))
     if geometry is None:
@@ -145,6 +155,7 @@ def prepare_research_case(bars, scores, available_at, as_of=None):
         _readonly(median_tr), _readonly(publication_tr), _readonly(full_context, bool),
         MappingProxyType({key: _readonly(value) for key, value in geometry.items()}),
         MappingProxyType({key: _readonly(value, bool) for key, value in gate_pass.items()}),
+        preserve_history=bool(preserve_history),
     )
 
 
@@ -190,6 +201,11 @@ def run_variant(case, config, *, include_extends=False):
     last_accepted_end = -1
     for i in range(n):
         changed = bool(i and case.segments[i] != case.segments[i-1])
+        if changed and case.preserve_history:
+            # Feature history crosses a roll, accepted observations do not.
+            # The prior contract's nonoverlap barrier must not delay the new
+            # contract's candidate when its seed uses continuous history.
+            last_accepted_end, recent = -1, []
         if active is not None:
             wick = bool(not changed and (case.high[i] > active["high"] or case.low[i] < active["low"]))
             outside = case.close[i] < active["low"] or case.close[i] > active["high"]
@@ -198,7 +214,8 @@ def run_variant(case, config, *, include_extends=False):
                                 "available_at": case.available_at[i], "observed_idx": i,
                                 "wick_excursion": wick, "current_range_supported": False,
                                 "reason": "contract_change" if changed else "close_outside_anchor"})
-                last_accepted_end = max(last_accepted_end, active["end_idx"])
+                last_accepted_end = (-1 if changed and case.preserve_history else
+                                     max(last_accepted_end, active["end_idx"]))
                 active, recent = None, []
                 continue
             active = {**active, "event_type": "extend", "end_idx": i, "detected_idx": i,

@@ -77,6 +77,8 @@ def observation_summary(view, traffic):
     if state.get("episode_id") is not None:
         summary["raw_anchor"] = _range(
             state, "anchor_low", "anchor_high", "anchor_lookback", "candidate_known_at")
+        if "anchor_contract" in state:
+            summary["raw_anchor_contract"] = state["anchor_contract"]
     if state["state"] != "consolidating":
         return summary
 

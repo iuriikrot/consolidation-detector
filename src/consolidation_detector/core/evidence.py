@@ -95,17 +95,21 @@ def _snapshot(index, available_at):
     }
 
 
-def derive_quality_state(bars, scores, available_at, as_of=None, *, stream_id="stream"):
+def derive_quality_state(bars, scores, available_at, as_of=None, *, stream_id="stream",
+                         preserve_history=False):
     """Build fixed raw and current-window evidence through the closed prefix.
 
     Scores remain in the original five-column bank. NaN is unavailable. The
     raw engine alone owns admission, immutable anchors, disjoint seeds and
     exits. Witness persistence joins only the immediately preceding eligible
     observation in that raw episode, either rolling or with the same start.
+    ``preserve_history=True`` keeps continuous price geometry across real
+    contract rolls, while raw support and proof persistence still reset.
     """
     if not isinstance(stream_id, str) or not stream_id.strip():
         raise ValueError("stream_id must be a nonempty string.")
-    case = prepare_research_case(bars, scores, available_at, as_of=as_of)
+    case = prepare_research_case(bars, scores, available_at, as_of=as_of,
+                                 preserve_history=preserve_history)
     raw = run_variant(case, RAW_VARIANT, include_extends=True)
     namespace = hashlib.sha256(stream_id.encode("utf-8")).hexdigest()[:16]
     events = raw["events"].loc[:, list(CURRENT_WATCH_COLUMNS)].copy()
@@ -335,5 +339,8 @@ def derive_quality_state(bars, scores, available_at, as_of=None, *, stream_id="s
                    "stream_id": stream_id, "lookbacks": DEFAULT_LOOKBACKS,
                    "current_lookbacks": CURRENT_LOOKBACKS, "raw_threshold": RAW_THRESHOLD,
                    "persistence": PERSISTENCE,
-                   "market_quality": "unvalidated fixed development-derived operational hypothesis"},
+                   "market_quality": "unvalidated fixed development-derived operational hypothesis",
+                   **({"preserve_history": True,
+                       "roll_policy": "preserve continuous feature context; reset candidates and phases"}
+                      if preserve_history else {})},
     }

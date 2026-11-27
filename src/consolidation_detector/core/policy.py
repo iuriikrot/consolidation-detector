@@ -29,9 +29,16 @@ def _pairs(value):
     return tuple(tuple(int(item) for item in pair) for pair in value)
 
 
-def derive_product_policy(bars, scores, available_at, as_of=None, *, stream_id="stream"):
-    """Evaluate frozen original geometry, then apply the single final v12 policy."""
-    upstream = derive_quality_state(bars, scores, available_at, as_of, stream_id=stream_id)
+def derive_product_policy(bars, scores, available_at, as_of=None, *, stream_id="stream",
+                          preserve_history=False):
+    """Apply final v12 clocks, optionally preserving continuous price history.
+
+    Real contract rolls always terminate old anchors/phases. Keeping feature
+    history does not carry proof streaks or first-confirmation clocks across
+    that lifecycle boundary. The default retains per-contract warmup parity.
+    """
+    upstream = derive_quality_state(bars, scores, available_at, as_of, stream_id=stream_id,
+                                    preserve_history=preserve_history)
     return derive_product_policy_from_quality(upstream, stream_id=stream_id)
 
 

@@ -71,3 +71,27 @@ def test_candidate_appears_on_publication_before_any_confirmed_colouring():
     hidden_rows = convert_arrow_bytes_to_pandas_df(app.get('vega_lite_chart')[0].proto.data.data)
     pd.testing.assert_frame_equal(hidden_rows, confirmed_rows, check_exact=True)
     assert app.session_state['result'].cases == preserved
+
+
+def test_continuous_example_preserves_history_and_marks_the_roll():
+    app = AppTest.from_file(str(ROOT / 'streamlit_app.py'), default_timeout=60).run()
+    next(widget for widget in app.selectbox if widget.label.startswith('Инструмент')).select('ES_continuous_roll_15min.csv').run()
+    assert not app.exception
+    result = app.session_state['result']
+    assert result.metadata['price_mode'] == 'continuous'
+    assert len(result.cases) == 1
+    assert result.measurement['actual_call_count'] == 2790
+    chart = json.loads(app.get('vega_lite_chart')[0].proto.spec)
+    assert 'ESU5' in json.dumps(chart) and 'ESZ5' in json.dumps(chart)
+    assert 'Скорректированная цена' in json.dumps(chart, ensure_ascii=False)
+    next(widget for widget in app.slider if widget.label.startswith('Исторический')).set_value(520).run()
+    assert not app.exception
+    next(widget for widget in app.button if widget.label.startswith('Показать проверки геометрии')).click().run()
+    assert not app.exception
+    assert not any('Прогрев:' in item.value for item in app.info)
+    assert any(item.value == '0' or item.value == '—' for item in app.metric if item.label == 'Подтверждений подряд')
+    next(widget for widget in app.selectbox if widget.label == 'Контракт / участок').select('ESZ5').run()
+    assert not app.exception
+    rows = convert_arrow_bytes_to_pandas_df(app.get('vega_lite_chart')[0].proto.data.data)
+    assert set(rows.contract) == {'ESZ5'}
+    assert not any('Прогрев:' in item.value for item in app.info)

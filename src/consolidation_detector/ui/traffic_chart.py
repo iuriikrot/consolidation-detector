@@ -378,8 +378,10 @@ def render_traffic_chart(view, traffic, *, show_candidates=False, candidates=Non
                 "fill": "#0f766e", "stroke": "white", "stroke-width": "1"})
     for child in root.findall(_tag("text")):
         if child.attrib.get("y") == "464":
-            child.text = "UTC · исходные цены OHLC · красный → жёлтый → зелёный: длительность подтверждения"
-    root.set("aria-label", "Исходные OHLC, светофор длительности подтверждений и рамки зелёных фаз")
+            price_label = "скорректированные OHLC" if view.get("price_mode") == "continuous" else "исходные цены OHLC"
+            child.text = f"UTC · {price_label} · красный → жёлтый → зелёный: длительность подтверждения"
+    price_label = "Скорректированные OHLC" if view.get("price_mode") == "continuous" else "Исходные OHLC"
+    root.set("aria-label", f"{price_label}, светофор длительности подтверждений и рамки зелёных фаз")
     return _svg(root)
 
 

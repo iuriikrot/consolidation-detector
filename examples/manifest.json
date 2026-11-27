@@ -1,8 +1,8 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "timeframe": "15min",
   "timezone": "UTC",
-  "price_mode": "unadjusted",
+  "price_mode": "per-file",
   "rows_per_file": 600,
   "columns": [
     "time",
@@ -15,7 +15,7 @@
     "close"
   ],
   "availability": "Nominal full candle close; not historical receipt time",
-  "selection": "First eligible rows from 2025-10-01; no signal or score selection",
+  "selection": "First four files: first eligible rows from 2025-10-01 with no signal selection. Continuous example: fixed demonstration roll; see file metadata.",
   "original_detector_calls": 0,
   "files": [
     {
@@ -65,6 +65,44 @@
       "bytes": 49169,
       "sha256": "0528db6492eb6a595dc9bdc98787d49dc1f8142fe84b4d1650bf47a04f1d9cf4",
       "session": "all observed contract trading hours"
+    },
+    {
+      "file": "ES_continuous_roll_15min.csv",
+      "asset_class": "future",
+      "symbol": "ES",
+      "contract": "ESU5 → ESZ5",
+      "rows": 600,
+      "first_bar_start": "2025-09-08T06:00:00Z",
+      "last_bar_close": "2025-09-16T18:00:00Z",
+      "bytes": 50594,
+      "sha256": "d50f5c5ed1867c2e2b5389c7e896dcdf5fb7e891703ba8286bd54e912bcd3aee",
+      "session": "all observed contract trading hours",
+      "price_mode": "continuous",
+      "price_transformation": "forward ratio adjustment; historical prices are not rewritten",
+      "selection": "Last 520 old-contract bars before a fixed demonstration roll, followed by first 80 new-contract bars; chosen without detector signals",
+      "roll_schedule": {
+        "from_contract": "ESU5",
+        "to_contract": "ESZ5",
+        "new_contract_first_bar_start": "2025-09-15T22:00:00Z",
+        "new_contract_first_available_at": "2025-09-15T22:15:00Z",
+        "historical_schedule_precommitment_claimed": false,
+        "explanation": "Fixed demonstration configuration chosen before inspecting detector signals; not evidence of a historically precommitted trading schedule."
+      },
+      "adjustment": {
+        "method": "forward_ratio",
+        "old_history_factor": 1.0,
+        "new_ohlc_factor": 0.9913847997902386,
+        "formula": "new_adjusted_OHLC = new_raw_OHLC * old_reference_close / new_reference_close",
+        "reference_bar_start": "2025-09-15T20:45:00Z",
+        "reference_available_at": "2025-09-15T21:00:00Z",
+        "old_reference_close": 6616.75,
+        "new_reference_close": 6674.25,
+        "reference_timing": "Both reference bars are nominally complete before the scheduled switch and first new-contract observation. Actual receipt time is unknown."
+      },
+      "rows_before_roll": 520,
+      "rows_after_roll": 80,
+      "maximum_context_preceding_bars": 509
     }
-  ]
+  ],
+  "default_price_mode": "raw"
 }
