@@ -84,7 +84,7 @@ def research_parameters(settings: CDFSettings) -> OptimizationParams:
 
 
 class _MemoizedDetector(ConsolidationDetector):
-    """Reuse pure upstream row calculations within one contract segment.
+    """Reuse pure upstream row calculations within one immutable price-history segment.
 
     Feature rows are fixed before scoring. With a unique observation clock,
     row.name identifies that same immutable row in every historical prefix.

@@ -41,8 +41,9 @@ def observation_summary(view, traffic):
     Witnesses and the raw CDF anchor retain their original OHLC basis; the
     separate confirmed_ohlc_envelope preserves those candles' complete range.
 
-    The product policies evaluate ``local_direction`` on their eight-close
-    local window, independently of the possibly wider current witness.
+    The product policies evaluate ``local_direction`` on their eight-bar local
+    window, using Close and body-midpoint paths independently of the possibly
+    wider current witness.
     Historical episode clocks may remain present outside consolidation, but
     current phase clocks, maturity, and the envelope do not carry forward.
     """

@@ -87,7 +87,7 @@
     {
       "parameter": "Стойкость текущего подтверждения",
       "default": 2,
-      "rule": "compatible consecutive eligible proofs, rolling sameL or growing same start L-1→L; first confirmation shares stable original bracketing pair"
+      "rule": "compatible consecutive eligible proofs, rolling sameL or growing same start L-1→L; candidate's first confirmation shares stable original bracketing pair; later phases of the same live candidate still require compatible geometry but not renewed original-pair support"
     },
     {
       "parameter": "Цвета по возрасту подтверждения",

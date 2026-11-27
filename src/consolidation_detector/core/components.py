@@ -59,7 +59,8 @@ def component_record(scored, features: pd.DataFrame, detector, *, offset=0) -> d
 
     ``features`` may include later rows: all reads are bounded by the returned
     original window. Its index must be the actual observation clock, as in the
-    adapter. ``offset`` maps a contract-local result to original input indices.
+    adapter. ``offset`` maps a result local to its price-history segment back to
+    original input indices. In continuous mode that segment can span contracts.
     The conservative dependency bound includes 59 earlier bars for the old
     context row's trailing 60-bar volatility baseline.
     """
