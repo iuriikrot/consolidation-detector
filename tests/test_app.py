@@ -22,7 +22,7 @@ def test_guide_fragment_navigation_uses_embedded_document_base_only(monkeypatch)
     original = st.download_button
 
     def capture(label, data, *args, **kwargs):
-        if label == 'Скачать руководство HTML':
+        if label == 'Скачать описание проекта HTML':
             downloads['guide'] = data
         return original(label, data, *args, **kwargs)
 
@@ -42,7 +42,7 @@ def test_guide_fragment_navigation_uses_embedded_document_base_only(monkeypatch)
     monkeypatch.setattr(st, 'download_button', capture)
     app = AppTest.from_file(str(ROOT / 'streamlit_app.py'), default_timeout=60).run()
     assert not app.exception
-    frame = next(item.proto for item in app.get('iframe') if 'определителю' in item.proto.alt)
+    frame = next(item.proto for item in app.get('iframe') if 'Описание учебного проекта' in item.proto.alt)
     embedded = Links(frame.srcdoc)
     standalone = Links(downloads['guide'])
     assert embedded.bases == [{'href': 'about:srcdoc', 'target': '_self'}]
@@ -186,7 +186,7 @@ def test_chart_switch_keeps_v12_signals_close_frames_and_export_table():
     app = AppTest.from_file(str(ROOT / 'streamlit_app.py'), default_timeout=60).run()
     assert not app.exception
     assert [tab.label for tab in app.tabs] == [':material/candlestick_chart: График',
-                                               ':material/menu_book: Руководство']
+                                               ':material/school: О проекте']
     preserved = deepcopy(app.session_state['result'].cases)
     run_id = app.session_state['result'].metadata['run_id']
 

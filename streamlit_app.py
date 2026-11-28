@@ -358,22 +358,22 @@ def main():
     st.set_page_config(page_title="Consolidation Detector", page_icon="▤", layout="wide")
     st.html(PAGE_STYLE)
     st.title("Consolidation Detector")
-    st.caption("Исследовательский определитель консолидаций по закрытым OHLC-свечам")
+    st.caption("Учебный проект: последовательное обнаружение консолидаций по OHLC-свечам")
     st.markdown("Исходная модель: [tg12/cdf](https://github.com/tg12/cdf), MIT. "
                 "Здесь используется её закреплённая реализация и фиксированные правила причинного подтверждения.")
-    st.markdown("**График** — данные и сигналы. **Руководство** — объяснения, схемы и примеры.")
+    st.markdown("**График** — демонстрация метода. **О проекте** — задача, расчёты и результаты.")
     chart_tab, help_tab = st.tabs(
-        [":material/candlestick_chart: График", ":material/menu_book: Руководство"], key="page_sections")
+        [":material/candlestick_chart: График", ":material/school: О проекте"], key="page_sections")
     with help_tab:
-        st.markdown("Руководство описывает данные, восемь компонентов оценки, прогрев, геометрию и точный момент распознавания.")
+        st.markdown("Описание учебного проекта: постановка задачи, данные, подробная методика, результаты и ограничения.")
         guide = ROOT / "docs" / "guide.html"
         if guide.exists():
             raw = guide.read_text(encoding="utf-8")
-            st.download_button("Скачать руководство HTML", raw, "consolidation-v12-guide.html", "text/html")
+            st.download_button("Скачать описание проекта HTML", raw, "consolidation-project.html", "text/html")
             # srcdoc otherwise resolves fragment links against the app URL.
             # Only the embedded copy needs this base; the download stays standalone.
             embedded = raw.replace("<head>", '<head><base href="about:srcdoc" target="_self">', 1)
-            st.iframe(embedded, height=1100, alt="Полное руководство по определителю консолидаций")
+            st.iframe(embedded, height=1100, alt="Описание учебного проекта: методы и результаты")
         else:
             st.markdown((ROOT / "README.md").read_text())
     with chart_tab:

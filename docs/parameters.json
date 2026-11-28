@@ -181,7 +181,7 @@
     "continuous_roll": "Existing coherent pre-roll prices count toward max(40,L), up-to-8L analog history and 9L+59 context; no extra 40/50 warmup solely for a contract roll."
   },
   "display": {
-    "navigation_tabs": ["График", "Руководство"],
+    "navigation_tabs": ["График", "О проекте"],
     "chart_tooltips": {
       "control_label": "Подсказки",
       "default": true,
