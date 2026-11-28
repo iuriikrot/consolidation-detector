@@ -11,7 +11,7 @@ import pandas as pd
 import streamlit as st
 
 from ..api import _matrix_values, json_safe
-from .consolidations import consolidations_table
+from .consolidations import consolidations_table, export_consolidations
 from .traffic import DEFAULT_GREEN_FROM, DEFAULT_YELLOW_FROM
 from . import (
     build_candidates, build_traffic, compose_view, interactive_traffic_chart,
@@ -271,15 +271,9 @@ def draw_result(result, *, visible_start=None, visible_end=None):
         explain_close(result, view["bars"][-1])
     # Full known prefix is exported, independent of display history length.
     known = compose_view(chosen, as_of, history_limit=None, contract=shown_contract)
-    phase_table = consolidations_table(chosen, as_of,
-        price_mode=result.metadata.get("price_mode", "raw"), yellow_from=yellow, green_from=green)
-    if shown_contract is not None:
-        phase_table = phase_table.loc[phase_table.contract == shown_contract].reset_index(drop=True)
-    if start is not None:
-        phase_table = phase_table.loc[pd.to_datetime(phase_table.end_available_at, utc=True) >= start]
-    if end is not None:
-        phase_table = phase_table.loc[pd.to_datetime(phase_table.start_available_at, utc=True) <= end]
-    phase_table = phase_table.reset_index(drop=True)
+    phase_table, exported = export_consolidations(result, as_of,
+        yellow_from=yellow, green_from=green, contract=shown_contract,
+        visible_start=start, visible_end=end)
     st.subheader("Консолидации, известные к этому моменту")
     if not phase_table.empty:
         fields = ["contract", "start_available_at", "end_available_at", "detected_at", "frame_known_at",
@@ -294,10 +288,6 @@ def draw_result(result, *, visible_start=None, visible_end=None):
     if start is not None or end is not None:
         st.caption("Для выбранного периода сохранены полные известные фазы, которые с ним пересекаются. "
                    "Границы периода не обрезают фазу: её начало может предшествовать первой свече на графике.")
-    exported = json_safe({"kind": "observed-v12-consolidations", "version": "12.0.0", "as_of": as_of,
-                          "price_mode": result.metadata.get("price_mode", "raw"), "price_basis": "close",
-                          "yellow_from": yellow, "green_from": green,
-                          "consolidations": phase_table.to_dict("records")})
     cols = st.columns(3)
     cols[0].download_button("Скачать консолидации", "\ufeff" + phase_table.to_csv(index=False),
                             "consolidations.csv", "text/csv")

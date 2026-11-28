@@ -84,11 +84,13 @@ def main():
         mode = source_columns[0].radio("Данные", ["Готовый пример", "Свой CSV"], horizontal=True)
         data = None
         selected = None
+        bar_size = None
         price_mode = "raw"
         if mode == "Готовый пример":
             names = sorted(path.name for path in (ROOT / "examples").glob("*.csv"))
             name = source_columns[1].selectbox("Инструмент · 15 минут", names)
             selected = ROOT / "examples" / name
+            bar_size = "15min"
             raw = selected.read_bytes()
             data = load_csv(io.BytesIO(raw))
             manifest = json.loads((ROOT / "examples" / "manifest.json").read_text())
@@ -119,6 +121,9 @@ def main():
                        "Для сигналов нужны как минимум 40–50 предыдущих свечей; длинные файлы доступны в «Готовый пример».")
             upload = st.file_uploader(f"До {MAX_ROWS} строк и 2 МБ", type=["csv"])
             interval = st.text_input("Интервал, если нет available_at", placeholder="Например: 15min")
+            bar_size = interval.strip() or None
+            st.caption("Если available_at уже есть, интервал можно указать для паспорта выгрузки. "
+                       "По паузам между свечами частота не угадывается.")
             price_mode = st.selectbox("Тип ценового ряда", ["raw", "continuous"],
                 format_func=lambda mode: {"raw": "Отдельные контракты / акция",
                                          "continuous": "Склеенный фьючерс · сохранять историю"}[mode])
@@ -168,6 +173,12 @@ def main():
                     lock.release()
                     meter.empty()
         if "result" in st.session_state:
+            st.session_state.result.metadata.update(
+                source_revision=PACKAGE_SOURCE_REVISION,
+                source={"name": selected.name if selected is not None else upload.name,
+                        "bar_size": bar_size,
+                        "source_fingerprint": {"sha256": hashlib.sha256(raw).hexdigest()}},
+            )
             draw_result(st.session_state.result)
         st.caption("Фиксированный порог 0,45 — исследовательское правило, не статистически оптимальный порог и не вероятность. "
                    "Объём и сторона сделок не используются. Пропуски в исходных данных могут влиять на результат.")

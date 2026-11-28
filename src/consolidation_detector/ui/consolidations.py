@@ -12,6 +12,7 @@ import json
 import pandas as pd
 
 from .chart import compose_view
+from ..api import json_safe
 from .traffic import DEFAULT_GREEN_FROM, DEFAULT_YELLOW_FROM, build_traffic
 from .validation import _utc
 
@@ -64,3 +65,65 @@ def consolidations_table(cases, as_of, *, price_mode="raw",
             "price_mode": price_mode, "yellow_from": yellow_from, "green_from": green_from,
         })
     return pd.DataFrame.from_records(records, columns=CONSOLIDATION_COLUMNS)
+
+
+def export_consolidations(result, as_of=None, *, yellow_from=DEFAULT_YELLOW_FROM,
+                          green_from=DEFAULT_GREEN_FROM, contract=None,
+                          visible_start=None, visible_end=None):
+    """Return full intersecting phases and provenance for one export snapshot.
+
+    ``id`` identifies a phase within its calculation context. Use
+    (run_id, as_of, green_from, id) to identify a row when combining snapshots.
+    Nominal bar size is supplied by the caller, never inferred from gaps or
+    delivery clocks. Missing provenance remains empty rather than invented.
+    """
+    cutoff = _utc(result.metadata["as_of"] if as_of is None else as_of)
+    calculated_at = result.metadata.get("as_of")
+    if calculated_at is not None and cutoff > _utc(calculated_at):
+        raise ValueError("Export cutoff exceeds the calculated history.")
+    # Match the chart's nanosecond-precise half-open period bounds.
+    if visible_start is not None:
+        _utc(visible_start)
+    if visible_end is not None:
+        _utc(visible_end)
+    start = pd.Timestamp(visible_start).tz_convert("UTC") if visible_start is not None else None
+    end = pd.Timestamp(visible_end).tz_convert("UTC") if visible_end is not None else None
+    if start is not None and end is not None and start >= end:
+        raise ValueError("Export start must precede end.")
+    mode = result.metadata.get("price_mode", "raw")
+    table = consolidations_table(result.cases, cutoff, price_mode=mode,
+                                 yellow_from=yellow_from, green_from=green_from)
+    if contract is not None:
+        table = table.loc[table.contract == contract]
+    if start is not None:
+        table = table.loc[pd.to_datetime(table.end_available_at, utc=True) >= start]
+    if end is not None:
+        table = table.loc[pd.to_datetime(table.start_available_at, utc=True) < end]
+    table = table.reset_index(drop=True)
+    source = result.metadata.get("project_source", result.metadata.get("source", {}))
+    provenance = {
+        "symbol": source.get("symbol", result.metadata.get("product")),
+        "bar_size": source.get("bar_size"),
+        "run_id": result.metadata.get("run_id"),
+        "implementation_sha256": result.metadata.get("implementation_sha256"),
+        "input_sha256": source.get("input_sha256"),
+        "source_sha256": source.get("source_fingerprint", {}).get("sha256"),
+        "adapter_version": source.get("adapter_version"),
+        "source_revision": result.metadata.get("source_revision"),
+    }
+    for name, value in provenance.items():
+        table[name] = value
+    payload = json_safe({
+        "kind": "observed-v12-consolidations", "version": "12.0.0",
+        "as_of": cutoff.isoformat(), "price_mode": mode, "price_basis": "close",
+        "yellow_from": yellow_from, "green_from": green_from,
+        "metadata": result.metadata,
+        "input_cases": [{"case_id": case["id"], "input_sha256": case.get("input_sha256")}
+                        for case in result.cases],
+        "scope": {"contract": contract,
+                  "visible_start": start.isoformat() if start is not None else None,
+                  "visible_end": end.isoformat() if end is not None else None,
+                  "period_policy": "full intersecting phases; start inclusive, end exclusive"},
+        "consolidations": table.to_dict("records"),
+    })
+    return table, payload
