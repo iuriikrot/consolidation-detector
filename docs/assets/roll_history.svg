@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 405" role="img" aria-labelledby="title desc">
 <title id="title">На roll можно сохранять историю цен, прекращая старые подтверждения</title>
-<desc id="desc">Учебная схема двух входных режимов. Raw сбрасывает историю на смене контракта; continuous сохраняет сопоставимую историю. В обоих режимах старый кандидат и фаза останавливаются, новые доказательства собираются заново. Жёсткая граница качества сбрасывает всё.</desc>
+<desc id="desc">Учебная схема двух входных режимов. Raw сбрасывает историю на смене контракта; continuous сохраняет сопоставимую историю. В обоих режимах старый кандидат и фаза останавливаются, новые проверки начинаются заново. Явная граница качества сбрасывает всё.</desc>
 <rect width="1200" height="405" rx="16" fill="#f8fafc"/>
 <g font-family="DejaVu Sans,Arial,sans-serif" fill="#0f172a">
 <text x="30" y="38" font-size="23" font-weight="bold">Цена помнит прошлое — подтверждение начинается заново</text>
@@ -18,8 +18,8 @@
 <rect x="210" y="268" width="460" height="48" rx="6" fill="#dcfce7" stroke="#16a34a"/>
 <text x="440" y="298" text-anchor="middle" font-size="17">Прежний кандидат и фаза</text>
 <rect x="690" y="268" width="460" height="48" rx="6" fill="#f1f5f9" stroke="#64748b"/>
-<text x="920" y="298" text-anchor="middle" font-size="17">Новые пары и доказательства с нуля</text>
+<text x="920" y="298" text-anchor="middle" font-size="17">Новые пары и проверки с нуля</text>
 <line x1="680" y1="104" x2="680" y2="330" stroke="#a14b11" stroke-width="2" stroke-dasharray="6 5"/>
-<text x="30" y="363" font-size="17">Жёсткая граница segment или valid=False сбрасывает и цены, и подтверждение в любом режиме.</text>
+<text x="30" y="363" font-size="17">Явная граница segment или valid=False сбрасывает и цены, и подтверждение в любом режиме.</text>
 <text x="30" y="389" font-size="15" fill="#64748b">Continuous требует заранее согласованных цен; API не исправляет технический скачок между сырыми контрактами.</text>
 </g></svg>
