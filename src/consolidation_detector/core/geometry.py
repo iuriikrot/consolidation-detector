@@ -1,4 +1,4 @@
-"""Exact closed-window geometry and repeated-motion test for final v12."""
+"""Exact closed-window geometry and repeated-motion test for the consolidation detector."""
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass

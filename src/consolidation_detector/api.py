@@ -1,4 +1,4 @@
-"""Provider-independent API for one fixed, causal v12 detector profile."""
+"""Provider-independent API for one fixed, causal consolidation detector profile."""
 
 from dataclasses import dataclass
 import hashlib
@@ -9,6 +9,7 @@ from typing import Callable
 import numpy as np
 import pandas as pd
 
+from . import __version__
 from .io import _with_close
 
 OHLC = ("open", "high", "low", "close")
@@ -157,7 +158,7 @@ class AnalysisResult:
         return pd.DataFrame(rows)
 
     def to_dict(self) -> dict:
-        return json_safe({"kind": "consolidation-detector-v12", "metadata": self.metadata,
+        return json_safe({"kind": "consolidation-detector", "metadata": self.metadata,
                           "measurement": self.measurement, "cases": self.cases})
 
     def export_phases(self, as_of=None) -> dict:
@@ -165,7 +166,7 @@ class AnalysisResult:
         from .ui.chart import compose_view
         cutoff = self.metadata["as_of"] if as_of is None else as_of
         view = compose_view(self.cases, cutoff, history_limit=None)
-        return json_safe({"kind": "published-consolidation-phases", "version": "12.0.0",
+        return json_safe({"kind": "published-consolidation-phases", "version": __version__,
                           "run_id": self.metadata["run_id"], "as_of": cutoff,
                           "price_mode": self.metadata.get("price_mode", "raw"),
                           "phases": view["phases"]})
@@ -174,7 +175,7 @@ class AnalysisResult:
 def analyze(data: pd.DataFrame, *, as_of=None, interval=None,
             price_mode: str = "raw",
             progress: Callable[[int, int], None] | None = None) -> AnalysisResult:
-    """Calculate final v12 on every eligible closed bar, without fitting a threshold.
+    """Calculate consolidations on every eligible closed bar, without fitting a threshold.
 
     ``price_mode='raw'`` uses separate contract histories, preserving the
     original profile. ``'continuous'`` accepts an already adjusted coherent
@@ -212,7 +213,7 @@ def analyze(data: pd.DataFrame, *, as_of=None, interval=None,
         identity = json.dumps(bars, sort_keys=True, separators=(",", ":"), allow_nan=False)
         label = str(group['contract'].iloc[0]) if price_mode == "raw" else "price-mode=continuous"
         stream_id = f"{product}|{label}|{bars[0]['time']}|segment-{number}"
-        identifier = "v12-" + hashlib.sha256(stream_id.encode()).hexdigest()[:24]
+        identifier = "case-" + hashlib.sha256(stream_id.encode()).hexdigest()[:24]
         scorer = score_bars if price_mode == "raw" else score_continuous_bars
         matrix, measured = scorer(group, group["available_at"], as_of=cutoff,
                                  progress=(lambda n, _total: progress(done_before + n, total)) if progress else None)
@@ -251,7 +252,7 @@ def analyze(data: pd.DataFrame, *, as_of=None, interval=None,
     measurement = {"actual_call_count": done_before, "expected_calls": total,
                    "segments": measurements, "closed_rows": len(frame),
                    "valid_rows": int(frame["valid"].sum()), "excluded_rows": int((~frame["valid"]).sum())}
-    metadata = {"version": "12.0.0", "as_of": cutoff.isoformat(), "product": product,
+    metadata = {"version": __version__, "as_of": cutoff.isoformat(), "product": product,
                 "run_id": run_id, "implementation_sha256": code_hash,
                 "raw_threshold": .45, "lookbacks": list(LOOKBACKS), "warmup_previous_bars": 40,
                 "price_mode": price_mode,

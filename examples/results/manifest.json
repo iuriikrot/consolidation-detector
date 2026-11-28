@@ -1,37 +1,38 @@
 {
-  "kind": "bundled-v12-calculations",
+  "kind": "bundled-calculations",
+  "version": "2026.11.28",
   "examples": [
     {
       "file": "AAPL_15min.csv",
+      "price_mode": "raw",
       "input_sha256": "38aa25949fb5c5dc8c598983a18158b9b1b353077b7a9e37a1a54c9f0d0ca20c",
       "result": "AAPL_15min.json.gz",
-      "result_sha256": "77d8be9243e4203cd2cbe6eef31c60f479a7da067591ca8d919d950d4fa50fa1",
-      "implementation_sha256": "e56822b4bdbb157815fa9f3f7c098ee7a6090f57d791ebbcfffbd89332419fd2",
+      "result_sha256": "be888ab0d7df099448f296ebfa07cd16d83bf408fb78c538e11563ffbff78d55",
+      "implementation_sha256": "bf0a96a84df66f3ec83636b7eee29f790e948de269ceae4359ff47bccbe9a035",
       "closed_rows": 600,
       "actual_calls": 2790,
       "confirmed_closes": 143,
-      "phases": 27,
-      "price_mode": "raw"
+      "phases": 27
     },
     {
       "file": "ESZ5_15min.csv",
+      "price_mode": "raw",
       "input_sha256": "bf30961e3a07bc4a785ee18ac0ffea982f412dd8e8681c4da7a06b293a5d9850",
       "result": "ESZ5_15min.json.gz",
-      "result_sha256": "1841686c7bd99e2849951374f3603090f1382a51553f8370c473b8b8abff3dbd",
-      "implementation_sha256": "e56822b4bdbb157815fa9f3f7c098ee7a6090f57d791ebbcfffbd89332419fd2",
+      "result_sha256": "d9d073c8ec088ae6d7f58a0104df1c0da3fda1e1bf529b1b69c0a03477b3aa6b",
+      "implementation_sha256": "bf0a96a84df66f3ec83636b7eee29f790e948de269ceae4359ff47bccbe9a035",
       "closed_rows": 600,
       "actual_calls": 2790,
       "confirmed_closes": 126,
-      "phases": 27,
-      "price_mode": "raw"
+      "phases": 27
     },
     {
       "file": "ES_continuous_roll_15min.csv",
       "price_mode": "continuous",
       "input_sha256": "d50f5c5ed1867c2e2b5389c7e896dcdf5fb7e891703ba8286bd54e912bcd3aee",
       "result": "ES_continuous_roll_15min.json.gz",
-      "result_sha256": "629d2007314653c4afe877be03e3e9dabe7acb632e21aa6e5938d42fa2538df5",
-      "implementation_sha256": "e56822b4bdbb157815fa9f3f7c098ee7a6090f57d791ebbcfffbd89332419fd2",
+      "result_sha256": "360098d6fda4a6949289816e4896e885b1e9e2c8989e5a4bd4eebb730d936fd0",
+      "implementation_sha256": "bf0a96a84df66f3ec83636b7eee29f790e948de269ceae4359ff47bccbe9a035",
       "closed_rows": 600,
       "actual_calls": 2790,
       "confirmed_closes": 127,
@@ -39,27 +40,27 @@
     },
     {
       "file": "MSFT_15min.csv",
+      "price_mode": "raw",
       "input_sha256": "b6248997b0d9765c311ce72558f93525b35723256e38bb95c4dc8a0bf65cc44f",
       "result": "MSFT_15min.json.gz",
-      "result_sha256": "d965874b2b694a84ccfb39de5b2a7b973a489a0183dd0b44cb2b72a14584b8cf",
-      "implementation_sha256": "e56822b4bdbb157815fa9f3f7c098ee7a6090f57d791ebbcfffbd89332419fd2",
+      "result_sha256": "28a77b52176968d5505d9ac068290eb4b67656f061fecc6dee8235e789247cc8",
+      "implementation_sha256": "bf0a96a84df66f3ec83636b7eee29f790e948de269ceae4359ff47bccbe9a035",
       "closed_rows": 600,
       "actual_calls": 2790,
       "confirmed_closes": 96,
-      "phases": 25,
-      "price_mode": "raw"
+      "phases": 25
     },
     {
       "file": "NQZ5_15min.csv",
+      "price_mode": "raw",
       "input_sha256": "0528db6492eb6a595dc9bdc98787d49dc1f8142fe84b4d1650bf47a04f1d9cf4",
       "result": "NQZ5_15min.json.gz",
-      "result_sha256": "2a3c6fdbc896ff696aa9d87b79417c28b20b88426ffaf6aa8ed664df04ae5bbf",
-      "implementation_sha256": "e56822b4bdbb157815fa9f3f7c098ee7a6090f57d791ebbcfffbd89332419fd2",
+      "result_sha256": "d199caf5754081e7f4fec5a83c8d3119367cb357a5ea5ec1da133eada879c800",
+      "implementation_sha256": "bf0a96a84df66f3ec83636b7eee29f790e948de269ceae4359ff47bccbe9a035",
       "closed_rows": 600,
       "actual_calls": 2790,
       "confirmed_closes": 126,
-      "phases": 31,
-      "price_mode": "raw"
+      "phases": 31
     }
   ]
 }

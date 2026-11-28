@@ -1,6 +1,6 @@
-"""Standalone final v12 consolidation detector."""
+"""Standalone causal consolidation detector."""
 
-__version__ = "12.0.0"
+__version__ = "2026.11.28"
 
 from .api import AnalysisResult, analyze
 from .io import load_csv, load_parquet

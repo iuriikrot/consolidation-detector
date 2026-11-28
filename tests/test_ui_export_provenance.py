@@ -9,7 +9,7 @@ import pandas as pd
 from pandas.testing import assert_frame_equal
 import pytest
 
-from consolidation_detector import analyze
+from consolidation_detector import __version__, analyze
 from consolidation_detector.ui.consolidations import (
     CONSOLIDATION_COLUMNS,
     export_consolidations,
@@ -82,7 +82,9 @@ def test_project_export_preserves_provenance_and_complete_intersecting_phases():
     assert payload["scope"]["visible_start"] == bars[46]["available_at"]
     assert payload["scope"]["visible_end"] == bars[68]["available_at"]
     assert payload["as_of"] == cutoff
-    assert payload["kind"] == "observed-v12-consolidations"
+    assert payload["kind"] == "observed-consolidations"
+    assert payload["version"] == __version__
+    assert table.id.str.startswith("observed-").all()
     assert payload["consolidations"] == table.to_dict("records")
     json.dumps(payload, allow_nan=False)
     assert result.metadata == original.metadata

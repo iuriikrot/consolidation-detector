@@ -1,4 +1,4 @@
-"""Downloadable observations of green-qualified v12 phases.
+"""Downloadable observations of green-qualified consolidation phases.
 
 This table describes exactly the same confirmed candles as display frames,
 including still-active or censored phases. It is not a collection of new
@@ -12,6 +12,7 @@ import json
 import pandas as pd
 
 from .chart import compose_view
+from .. import __version__
 from ..api import json_safe
 from .traffic import DEFAULT_GREEN_FROM, DEFAULT_YELLOW_FROM, build_traffic
 from .validation import _utc
@@ -49,7 +50,7 @@ def consolidations_table(cases, as_of, *, price_mode="raw",
     for box in traffic["boxes"]:
         identity = json.dumps(box["display_phase_id"], ensure_ascii=False, separators=(",", ":"))
         records.append({
-            "id": "observed-v12-" + hashlib.sha256(identity.encode()).hexdigest()[:24],
+            "id": "observed-" + hashlib.sha256(identity.encode()).hexdigest()[:24],
             "case_id": box["case_id"], "contract": box["contract"],
             "episode_id": box["episode_id"], "phase_id": box["phase_id"],
             "source_start_idx": box["source_start_idx"], "source_end_idx": box["source_end_idx"],
@@ -114,7 +115,7 @@ def export_consolidations(result, as_of=None, *, yellow_from=DEFAULT_YELLOW_FROM
     for name, value in provenance.items():
         table[name] = value
     payload = json_safe({
-        "kind": "observed-v12-consolidations", "version": "12.0.0",
+        "kind": "observed-consolidations", "version": __version__,
         "as_of": cutoff.isoformat(), "price_mode": mode, "price_basis": "close",
         "yellow_from": yellow_from, "green_from": green_from,
         "metadata": result.metadata,

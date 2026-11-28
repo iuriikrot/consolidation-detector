@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "profile": "v12",
-  "purpose": "One unchanged v12 calculation profile; Close-only frame presentation and candle/Close-line price views.",
+  "profile": "consolidation-detector",
+  "purpose": "One fixed calculation profile; Close-only phase frames and candle/Close-line price views.",
   "parameters": [
     {
       "parameter": "Порог исходного балла",
@@ -245,7 +245,7 @@
         "candle_detail_and_observation_json": true
       }
     },
-    "green_frame_bounds": "min/max Close of the same consecutive confirmed v12 phase candles; OHLC bounds retained separately",
+    "green_frame_bounds": "min/max Close of the same consecutive confirmed phase candles; OHLC bounds retained separately",
     "price_basis": "close",
     "frame_price_basis_selector": false,
     "chart_types": [
@@ -425,7 +425,7 @@
   },
   "consolidations_export": {
     "helper": "ui.consolidations.consolidations_table",
-    "rows": "all green-qualified v12 phase frames known at selected as_of for selected contracts",
+    "rows": "all green-qualified phase frames known at selected as_of for selected contracts",
     "independent_of": [
       "visible history length",
       "zoom/pan",
@@ -445,5 +445,6 @@
     ],
     "active_and_censored_rows_included": true,
     "ready_training_labels": false
-  }
+  },
+  "version_source": "src/consolidation_detector/__init__.py:__version__"
 }

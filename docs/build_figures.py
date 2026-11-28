@@ -1,10 +1,11 @@
-"""Rebuild v12 Close-frame illustrations from frozen results, without scoring."""
+"""Rebuild Close-frame illustrations from frozen results, without scoring."""
 import gzip
 import hashlib
 import html
 import json
 from pathlib import Path
 
+from consolidation_detector import __version__
 from consolidation_detector.ui.chart import compose_view
 from consolidation_detector.ui.consolidations import consolidations_table
 from consolidation_detector.ui.traffic import DEFAULT_GREEN_FROM, DEFAULT_YELLOW_FROM, build_traffic
@@ -24,7 +25,39 @@ def frame_record(box):
     return {key: box[key] for key in keys}
 
 
+def build_roll_history():
+    """Rebuild the labelled synthetic roll diagram from its editable source."""
+    svg = '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 405" role="img" aria-labelledby="title desc">
+<title id="title">На roll можно сохранять историю цен, прекращая старые подтверждения</title>
+<desc id="desc">Учебная схема двух входных режимов. Raw сбрасывает историю на смене контракта; continuous сохраняет сопоставимую историю. В обоих режимах старый кандидат и фаза останавливаются, новые проверки начинаются заново. Явная граница качества сбрасывает всё.</desc>
+<rect width="1200" height="405" rx="16" fill="#f8fafc"/>
+<g font-family="DejaVu Sans,Arial,sans-serif" fill="#0f172a">
+<text x="30" y="38" font-size="23" font-weight="bold">Цена помнит прошлое — подтверждение начинается заново</text>
+<text x="30" y="66" font-size="15" fill="#64748b">Учебная схема. Оба режима используют одни правила с теми же весами и порогами.</text>
+<text x="680" y="96" text-anchor="middle" font-size="17" font-weight="bold" fill="#a14b11">roll: сменился настоящий contract</text>
+<text x="35" y="140" font-size="19" font-weight="bold">raw</text>
+<rect x="210" y="112" width="460" height="42" rx="6" fill="#dbeafe" stroke="#2563eb"/>
+<text x="440" y="139" text-anchor="middle" font-size="17">История прежнего контракта</text>
+<rect x="690" y="112" width="460" height="42" rx="6" fill="#fff7ed" stroke="#d97706"/>
+<text x="920" y="139" text-anchor="middle" font-size="17">Новая история и прогрев 40/50</text>
+<text x="35" y="219" font-size="19" font-weight="bold">continuous</text>
+<rect x="210" y="190" width="940" height="42" rx="6" fill="#dbeafe" stroke="#2563eb"/>
+<text x="680" y="217" text-anchor="middle" font-size="17">Единая шкала OHLC: признаки, CDF-окна и геометрия сохраняют историю</text>
+<text x="35" y="297" font-size="17" font-weight="bold">В обоих режимах</text>
+<rect x="210" y="268" width="460" height="48" rx="6" fill="#dcfce7" stroke="#16a34a"/>
+<text x="440" y="298" text-anchor="middle" font-size="17">Прежний кандидат и фаза</text>
+<rect x="690" y="268" width="460" height="48" rx="6" fill="#f1f5f9" stroke="#64748b"/>
+<text x="920" y="298" text-anchor="middle" font-size="17">Новые пары и проверки с нуля</text>
+<line x1="680" y1="104" x2="680" y2="330" stroke="#a14b11" stroke-width="2" stroke-dasharray="6 5"/>
+<text x="30" y="363" font-size="17">Явная граница segment или valid=False сбрасывает и цены, и подтверждение в любом режиме.</text>
+<text x="30" y="389" font-size="15" fill="#64748b">Continuous требует заранее согласованных цен; API не исправляет технический скачок между сырыми контрактами.</text>
+</g></svg>
+'''
+    (ASSETS / "roll_history.svg").write_text(svg, encoding="utf-8", newline="\n")
+
+
 def main():
+    build_roll_history()
     source = ROOT / "examples" / "results" / "AAPL_15min.json.gz"
     payload = json.loads(gzip.decompress(source.read_bytes()))
     case = payload["cases"][0]
@@ -133,8 +166,8 @@ def main():
     }
     (ROOT / "docs" / "figure_provenance.json").write_text(json.dumps({
         "schema_version": 5,
-        "application_version": "12.0.0",
-        "mathematical_profile": "v12",
+        "application_version": __version__,
+        "mathematical_profile": "consolidation-detector",
         "main_frame_price_basis": "close",
         "display_defaults": {"yellow_from": DEFAULT_YELLOW_FROM, "green_from": DEFAULT_GREEN_FROM},
         "real_examples": {

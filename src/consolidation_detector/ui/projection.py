@@ -2,7 +2,7 @@
 
 Publication clocks are indexed once. Future payloads are excluded before any
 price, state or episode metadata reaches a chart. The causal validator retains
-the final v12 state and phase-clock contract.
+the consolidation detector’s state and phase-clock contract.
 """
 from .validation import _utc, closed_bars
 from .validation import STATES, _integer, _known_time, _band

@@ -1,4 +1,4 @@
-"""Pure UTC, price and publication validators for final v12 chart projections.
+"""Pure UTC, price and publication validators for consolidation chart projections.
 
 Display context and detector calculation coverage remain distinct. Future
 payloads are filtered by publication time before their values are inspected.

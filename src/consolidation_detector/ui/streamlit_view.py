@@ -294,7 +294,7 @@ def draw_result(result, *, visible_start=None, visible_end=None):
     cols[1].download_button("Консолидации JSON", json.dumps(exported, ensure_ascii=False, indent=2),
                             "consolidations.json", "application/json")
     cols[2].download_button("График SVG", render_traffic_chart(view, traffic, chart_type=chart_type),
-                            "consolidation-v12.svg", "image/svg+xml")
+                            "consolidation.svg", "image/svg+xml")
     with st.expander("Исходные кандидаты · все известные к выбранному моменту"):
         candidate_export = build_candidates(chosen, as_of, known)
         fields = ["contract", "candidate_known_at", "first_confirmation_at", "true_end_available_at",

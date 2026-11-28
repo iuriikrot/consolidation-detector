@@ -1,4 +1,4 @@
-"""Download the same already-green v12 observations independently of rendering."""
+"""Download the same already-green observations independently of rendering."""
 from copy import deepcopy
 from datetime import datetime, timezone
 from io import StringIO

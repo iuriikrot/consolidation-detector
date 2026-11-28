@@ -1,4 +1,4 @@
-"""Private evidence stage of the final v12 detector.
+"""Private evidence stage of the consolidation detector.
 
 Opaque protocol identifiers retain extraction provenance; this module is not
 an independently selectable detector."""

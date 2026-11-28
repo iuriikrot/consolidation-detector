@@ -31,7 +31,7 @@ segment; continuous mode does not restart this warmup at an ordinary roll.
 A score is a heuristic, not a probability.
 
 Pure helper values are memoized only within one immutable feature frame;
-duplicate close clocks disable memoization. The final v12 state policy is
+duplicate close clocks disable memoization. The consolidation detector’s state policy is
 our additional layer, rather than a claim made by the original author.
 
 To reproduce the same vendored module, obtain the pinned source and its LICENSE

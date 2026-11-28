@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from consolidation_detector import analyze, load_csv
+from consolidation_detector import __version__, analyze, load_csv
 
 
 def bars(n=62):
@@ -27,7 +27,15 @@ def test_closed_prefix_excludes_future_poison():
     pd.testing.assert_frame_equal(original.scores, future.scores, check_exact=True)
     assert original.states == future.states
     assert len(future.bars) == 55
-    assert json.loads(json.dumps(future.to_dict(), allow_nan=False))["kind"] == "consolidation-detector-v12"
+    assert json.loads(json.dumps(future.to_dict(), allow_nan=False))["kind"] == "consolidation-detector"
+
+
+def test_analysis_and_phase_exports_share_the_package_version():
+    result = analyze(bars(2))
+    assert result.cases and all(case["id"].startswith("case-") for case in result.cases)
+    assert result.metadata["version"] == __version__
+    assert result.to_dict()["metadata"]["version"] == __version__
+    assert result.export_phases()["version"] == __version__
 
 
 def test_as_of_includes_exact_close_but_not_one_nanosecond_before():

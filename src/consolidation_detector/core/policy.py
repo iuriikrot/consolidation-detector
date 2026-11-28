@@ -1,4 +1,4 @@
-"""Final v12 witness-scoped direction and publication policy.
+"""Witness-scoped direction and publication policy for the consolidation detector.
 
 The pinned scorer and raw-anchor evidence remain unchanged. This pure layer
 owns admission, persistence and publication clocks without backdating."""
@@ -31,7 +31,7 @@ def _pairs(value):
 
 def derive_product_policy(bars, scores, available_at, as_of=None, *, stream_id="stream",
                           preserve_history=False):
-    """Apply final v12 clocks, optionally preserving continuous price history.
+    """Apply causal publication clocks, optionally preserving continuous price history.
 
     Real contract rolls always terminate old anchors/phases. Keeping feature
     history does not carry proof streaks or first-confirmation clocks across

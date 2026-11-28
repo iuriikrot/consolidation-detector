@@ -156,7 +156,7 @@ def main():
                 if result is not None:
                     st.session_state.result = result
         source_columns[2].caption("Расчёт")
-        run = source_columns[2].button("Рассчитать заново" if "result" in st.session_state else "Рассчитать v12", type="primary")
+        run = source_columns[2].button("Рассчитать заново" if "result" in st.session_state else "Рассчитать консолидации", type="primary")
         if run:
             lock = calculation_lock()
             if not lock.acquire(blocking=False):

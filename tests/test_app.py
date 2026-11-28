@@ -10,7 +10,7 @@ from streamlit.delta_generator import DeltaGenerator
 from streamlit.dataframe_util import convert_arrow_bytes_to_pandas_df
 from streamlit.testing.v1 import AppTest
 
-from consolidation_detector import load_csv
+from consolidation_detector import __version__, load_csv
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -182,7 +182,7 @@ def test_continuous_example_preserves_history_and_marks_the_roll():
     assert not any('Прогрев:' in item.value for item in app.info)
 
 
-def test_chart_switch_keeps_v12_signals_close_frames_and_export_table():
+def test_chart_switch_keeps_signals_close_frames_and_export_table():
     app = AppTest.from_file(str(ROOT / 'streamlit_app.py'), default_timeout=60).run()
     assert not app.exception
     assert [tab.label for tab in app.tabs] == [':material/candlestick_chart: График',
@@ -247,7 +247,7 @@ def test_deployment_replaces_old_session_results_and_preserves_instrument_select
     app.run()
     assert not app.exception
     assert app.session_state['result'].metadata['product'] == 'MSFT'
-    assert app.session_state['result'].metadata['version'] == '12.0.0'
+    assert app.session_state['result'].metadata['version'] == __version__
     assert not hasattr(app.session_state['result'], 'export_blocks')
     assert app.session_state['uploaded_input_sentinel'] == b'user-input-stays-in-session'
     assert app.session_state['_package_source_revision'] != 'previous-deployment'

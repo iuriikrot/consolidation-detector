@@ -1,4 +1,4 @@
-"""Synthetic controls for final v12 recognition clocks and causal geometry."""
+"""Synthetic controls for recognition clocks and causal geometry."""
 import unittest
 from unittest.mock import patch
 

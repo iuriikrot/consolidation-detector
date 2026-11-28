@@ -1,4 +1,4 @@
-"""Optional, causal final-v12 chart rendering (requires the ``app`` extra).
+"""Optional, causal consolidation chart rendering (requires the ``app`` extra).
 
 Import individual helpers from this module after installing the app extra.
 """

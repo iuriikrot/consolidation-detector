@@ -1,4 +1,4 @@
-"""Fixed adapter for the pinned CDF scorer used by final v12."""
+"""Fixed adapter for the consolidation detector’s pinned CDF scorer."""
 from __future__ import annotations
 
 from dataclasses import dataclass

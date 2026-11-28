@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "consolidation-detector"
-version = "12.0.0"
+dynamic = ["version"]
 description = "Causal OHLC consolidation detection with an explainable historical replay"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -22,6 +22,9 @@ Repository = "https://github.com/iuriikrot/consolidation-detector"
 
 [project.scripts]
 consolidation-detector = "consolidation_detector.__main__:main"
+
+[tool.setuptools.dynamic]
+version = {attr = "consolidation_detector.__version__"}
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -1,7 +1,7 @@
 {
   "schema_version": 5,
-  "application_version": "12.0.0",
-  "mathematical_profile": "v12",
+  "application_version": "2026.11.28",
+  "mathematical_profile": "consolidation-detector",
   "main_frame_price_basis": "close",
   "display_defaults": {
     "yellow_from": 2,
@@ -11,7 +11,7 @@
     "input": "examples/AAPL_15min.csv",
     "input_sha256": "38aa25949fb5c5dc8c598983a18158b9b1b353077b7a9e37a1a54c9f0d0ca20c",
     "calculation": "examples/results/AAPL_15min.json.gz",
-    "calculation_sha256": "77d8be9243e4203cd2cbe6eef31c60f479a7da067591ca8d919d950d4fa50fa1",
+    "calculation_sha256": "be888ab0d7df099448f296ebfa07cd16d83bf408fb78c538e11563ffbff78d55",
     "cutoff": "2025-10-02T18:15:00+00:00",
     "candidate_known_at": "2025-10-02T17:30:00+00:00",
     "first_confirmation_at": "2025-10-02T17:45:00+00:00",
@@ -69,7 +69,7 @@
           }
         ],
         "consolidation_csv_rows": 1,
-        "consolidation_csv_sha256": "4c7eda4fb08930149ea3d2ee74012dbc7ea7428436052ee9a2744e260abf5b32"
+        "consolidation_csv_sha256": "1de777a0fed9c3b06c904136dd8054c5824593f8070fb67d93f481f7ae5aa431"
       },
       {
         "name": "same_prefix_candles",
@@ -120,7 +120,7 @@
           }
         ],
         "consolidation_csv_rows": 2,
-        "consolidation_csv_sha256": "b0d3e8c3d7f29d7b9948e73781d5048108605763a7b28565f44daf6af2a17e25"
+        "consolidation_csv_sha256": "1bb643b705dad71f257aa82c7c49f251a81101cd878af351a1b1f37a77f31dc1"
       },
       {
         "name": "same_prefix_line",
@@ -171,7 +171,7 @@
           }
         ],
         "consolidation_csv_rows": 2,
-        "consolidation_csv_sha256": "b0d3e8c3d7f29d7b9948e73781d5048108605763a7b28565f44daf6af2a17e25"
+        "consolidation_csv_sha256": "1bb643b705dad71f257aa82c7c49f251a81101cd878af351a1b1f37a77f31dc1"
       }
     ],
     "historical_candidate_diagnostics": false,
@@ -183,7 +183,7 @@
     "input": "examples/ES_continuous_roll_15min.csv",
     "input_sha256": "d50f5c5ed1867c2e2b5389c7e896dcdf5fb7e891703ba8286bd54e912bcd3aee",
     "calculation": "examples/results/ES_continuous_roll_15min.json.gz",
-    "calculation_sha256": "629d2007314653c4afe877be03e3e9dabe7acb632e21aa6e5938d42fa2538df5",
+    "calculation_sha256": "360098d6fda4a6949289816e4896e885b1e9e2c8989e5a4bd4eebb730d936fd0",
     "asset": "assets/ES_continuous_roll.svg",
     "price_mode": "continuous",
     "chart_type": "line",

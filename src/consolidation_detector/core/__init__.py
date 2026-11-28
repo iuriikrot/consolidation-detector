@@ -1,1 +1,1 @@
-"""Pure final v12 detector; no files, credentials or network access."""
+"""Pure consolidation detector; no files, credentials or network access."""

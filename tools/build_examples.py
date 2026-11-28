@@ -5,7 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from consolidation_detector import analyze, load_csv
+from consolidation_detector import __version__, analyze, load_csv
 from consolidation_detector.api import json_safe
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -46,7 +46,7 @@ def main():
                              'confirmed_closes': sum(s['state']=='consolidating' for s in result.states),
                              'phases': len(result.export_phases()['phases'])}
         print(records[path.name], flush=True)
-    manifest_path.write_text(json.dumps({'kind': 'bundled-v12-calculations',
+    manifest_path.write_text(json.dumps({'kind': 'bundled-calculations', 'version': __version__,
                                         'examples': [records[key] for key in sorted(records)]}, indent=2)+'\n')
 
 
