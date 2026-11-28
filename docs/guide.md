@@ -834,4 +834,5 @@ result = analyze(bars, price_mode="continuous")
 | [traffic.py](../src/consolidation_detector/ui/traffic.py) | Возраст, цвета, Close-границы и время появления рамки |
 | [consolidations.py](../src/consolidation_detector/ui/consolidations.py) | CSV-таблица уже известных рамок по полному префиксу |
 | [candidates.py](../src/consolidation_detector/ui/candidates.py) | Все известные исходные кандидаты, границы исходного окна, часы и статусы |
-| [streamlit_app.py](../streamlit_app.py) | Самостоятельная страница и разбор свечи |
+| [streamlit_view.py](../src/consolidation_detector/ui/streamlit_view.py) | Общее представление графика, таблиц и разбора свечи для самостоятельной страницы и основного проекта |
+| [streamlit_app.py](../streamlit_app.py) | Выбор данных, загрузка примеров и запуск публичной демонстрации |
